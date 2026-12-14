@@ -11,3 +11,7 @@ coverage/
 target/
 __pycache__/
 .venv/
+
+.pytest_cache/
+ai-service/private/
+*.zip
