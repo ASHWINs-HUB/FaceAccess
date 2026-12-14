@@ -4,7 +4,7 @@
 |---|---|---|
 | 1 Foundation | Product and architecture docs, Expo version check, strict TypeScript, five passing component tests and Android export | Local checks passed. Device smoke test pending |
 | 2 Identity | Spring Security, MongoDB integration, token expiry, SecureStore and sign-out tests | Implemented. Four MongoDB integration tests and seven mobile tests passed locally. Native device check pending |
-| 3 Albums | CRUD, GridFS tamper rejection, cross-owner denial and revocation tests | Planned |
+| 3 Albums | CRUD, GridFS tamper rejection, cross-owner denial and revocation tests | Owner flows implemented. Guest redemption pending |
 | 4 Recognition | Licensed model, consented evaluation and measured error rates | Python dependency draft only |
 | 5 Verification | Permission denial, replay rejection and transient data cleanup | Planned |
 | 6 Gallery | Enforce each image and export permission server-side | Planned |

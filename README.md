@@ -2,7 +2,7 @@
 
 **Your Face. Your Photos. Your Privacy.**
 
-An Android-first experiment in private event photo delivery. The planned system lets a guest find photos through a live check without creating an account. Owner authentication is available in the native build. Guest verification remains a preview. Use fictional details only.
+An Android-first experiment in private event photo delivery. The planned system lets a guest find photos through a live check without creating an account. The native build supports owner authentication and [private encrypted albums](docs/albums.md). Guest verification remains a preview. Use fictional details only.
 
 ## Try the mobile foundation on Windows
 

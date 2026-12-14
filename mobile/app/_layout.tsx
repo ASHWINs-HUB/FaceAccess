@@ -49,6 +49,7 @@ export default function Layout() {
         </Stack.Protected>
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="owner" />
+          <Stack.Screen name="album" />
         </Stack.Protected>
         <Stack.Screen name="invite" />
         <Stack.Screen name="consent" />

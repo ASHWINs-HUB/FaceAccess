@@ -1,0 +1,245 @@
+import { useState } from "react";
+import { Alert, Pressable, Share, Switch, View } from "react-native";
+import { Image } from "expo-image";
+import * as Picker from "expo-image-picker";
+import { router, useLocalSearchParams } from "expo-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Page, Copy, Action, Field } from "../components/ui";
+import { library, uploadBatch } from "../services/albums";
+import { useSession } from "../services/session";
+export default function Detail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const session = useSession();
+  if (!session || typeof id !== "string" || !/^[a-f0-9]{24}$/.test(id))
+    return (
+      <Page back>
+        <Copy>Album unavailable.</Copy>
+      </Page>
+    );
+  return <Album id={id} token={session.accessToken} owner={session.ownerId} />;
+}
+function Album({
+  id,
+  token,
+  owner,
+}: {
+  id: string;
+  token: string;
+  owner: string;
+}) {
+  const api = library(token);
+  const cache = useQueryClient();
+  const info = useQuery({
+    queryKey: ["album", owner, id],
+    queryFn: () => api.detail(id),
+  });
+  const photos = useQuery({
+    queryKey: ["photos", owner, id],
+    queryFn: () => api.photos(id),
+  });
+  const [name, setName] = useState("");
+  const [exportsAllowed, allow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState<Picker.ImagePickerAsset[]>([]);
+  const [settings, show] = useState(false);
+  async function run(task: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await task();
+    } catch {
+      Alert.alert("Action failed", "Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  function confirm(label: string, task: () => Promise<void>) {
+    Alert.alert(label, "This permanently removes the selected content.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => run(task) },
+    ]);
+  }
+  async function upload(assets: Picker.ImagePickerAsset[]) {
+    setFailed([]);
+    setMessage("Uploading " + assets.length + " photos…");
+    const errors = await uploadBatch(
+      assets,
+      (a) => api.upload(id, a),
+      (count) => setMessage("Processed " + count + " of " + assets.length),
+    );
+    setFailed(errors);
+    setMessage(
+      assets.length - errors.length + " stored · " + errors.length + " failed",
+    );
+    await photos.refetch();
+  }
+  async function pick() {
+    const result = await Picker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsMultipleSelection: true,
+      selectionLimit: 10,
+      quality: 1,
+    });
+    if (!result.canceled) await upload(result.assets);
+  }
+  async function invalidate() {
+    await cache.invalidateQueries({ queryKey: ["albums", owner] });
+  }
+  if (!info.data)
+    return (
+      <Page back>
+        {info.isError ? (
+          <Action label="Retry opening album" onPress={() => info.refetch()} />
+        ) : (
+          <Copy>Opening album…</Copy>
+        )}
+      </Page>
+    );
+  return (
+    <Page back>
+      <Copy title>{info.data.title}</Copy>
+      <Copy>
+        Private · JPEG or PNG up to 10 MiB and 20 MP. Use consented images only.
+      </Copy>
+      <Action label="Add photos" onPress={busy ? undefined : () => run(pick)} />
+      {!!message && <Copy>{message}</Copy>}
+      {!!failed.length && (
+        <Action
+          secondary
+          label="Retry failed photos"
+          onPress={busy ? undefined : () => run(() => upload(failed))}
+        />
+      )}
+      {photos.isLoading && <Copy>Loading photos…</Copy>}
+      {photos.isError && (
+        <Action
+          secondary
+          label="Retry loading photos"
+          onPress={() => photos.refetch()}
+        />
+      )}
+      {photos.data?.length === 0 && (
+        <Copy>No photos yet. Choose up to ten at a time.</Copy>
+      )}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {photos.data?.map((photo, i) => (
+          <Pressable
+            key={photo}
+            style={{ width: "32%", aspectRatio: 1 }}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel={"Remove photo " + (i + 1)}
+            onPress={() =>
+              confirm("Delete photo?", async () => {
+                await api.deletePhoto(id, photo);
+                await photos.refetch();
+              })
+            }
+          >
+            <Image
+              cachePolicy="none"
+              style={{
+                flex: 1,
+                borderRadius: 12,
+                backgroundColor: "#68759033",
+              }}
+              source={api.source(id, photo)}
+              onError={() => setMessage("Some images could not be opened.")}
+            />
+          </Pressable>
+        ))}
+      </View>
+      {!!photos.data?.length && <Copy>Tap a photo to request removal.</Copy>}
+      <Action
+        secondary
+        label={settings ? "Close settings" : "Album settings"}
+        onPress={busy ? undefined : () => show(!settings)}
+      />
+      {settings && (
+        <>
+          <Field
+            label="Rename album"
+            value={name}
+            onChangeText={setName}
+            maxLength={80}
+          />
+          <Action
+            label="Save name"
+            onPress={
+              !busy && name.trim()
+                ? () =>
+                    run(async () => {
+                      await api.rename(id, name.trim());
+                      await invalidate();
+                      await info.refetch();
+                      setName("");
+                    })
+                : undefined
+            }
+          />
+          <Copy title>Invitation</Copy>
+          <Copy>
+            Test links only. Guests cannot view photos yet. A new invitation
+            replaces the previous one.
+          </Copy>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Copy>Allow future downloads</Copy>
+            <Switch
+              accessibilityLabel="Allow future downloads"
+              value={exportsAllowed}
+              onValueChange={allow}
+            />
+          </View>
+          <Action
+            label="Generate and share test link"
+            onPress={
+              busy
+                ? undefined
+                : () =>
+                    run(async () => {
+                      const link = await api.invite(id, exportsAllowed);
+                      setMessage("New test invitation created.");
+                      await Share.share({ message: link });
+                    })
+            }
+          />
+          <Action
+            secondary
+            label="Revoke invitation"
+            onPress={
+              busy
+                ? undefined
+                : () =>
+                    run(async () => {
+                      await api.revoke(id);
+                      setMessage("Invitation revoked.");
+                    })
+            }
+          />
+          <Action
+            secondary
+            label="Delete album"
+            onPress={
+              busy
+                ? undefined
+                : () =>
+                    confirm("Delete album and all photos?", async () => {
+                      await api.remove(id);
+                      await invalidate();
+                      router.replace("/owner/albums");
+                    })
+            }
+          />
+        </>
+      )}
+    </Page>
+  );
+}

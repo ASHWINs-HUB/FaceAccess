@@ -12,10 +12,22 @@ $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $rng.GetBytes($key)
 $rng.Dispose()
 $env:JWT_SECRET_BASE64 = [Convert]::ToBase64String($key)
+# Retain a separate photo key encrypted by Windows for this user and PC.
+$keyFile = Join-Path $env:LOCALAPPDATA 'FaceAccess-photo-key.xml'
+if (-not (Test-Path $keyFile)) {
+    $photo = New-Object byte[] 32
+    $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $random.GetBytes($photo)
+    $random.Dispose()
+    $secure = ConvertTo-SecureString ([Convert]::ToBase64String($photo)) -AsPlainText -Force
+    $secure | Export-Clixml -Path $keyFile
+}
+$protectedKey = Import-Clixml -Path $keyFile
+$env:PHOTO_KEY_BASE64 = [System.Net.NetworkCredential]::new('', $protectedKey).Password
 java -jar backend/target/backend-0.1.0-SNAPSHOT.jar
 ```
 
-The integration tests use a dedicated faceaccess_test database on localhost. The app uses faceaccess by default. Set MONGODB_URI on the server only to override it. Generating a fresh signing key invalidates old sessions. Never copy the key to Expo, Git or chat.
+The integration tests use a dedicated faceaccess_test database on localhost. The app uses faceaccess by default. Set MONGODB_URI on the server only to override it. Losing or replacing the photo key makes stored images unreadable. Never reuse a signing key for photos. Generating a fresh signing key invalidates old sessions. Never copy the key to Expo, Git or chat.
 
 In a second PowerShell window, start your Android emulator and make sure adb is on PATH. The reverse tunnel connects emulator loopback to Spring on your PC. Use the Android SDK and its supported JDK for Expo.
 
