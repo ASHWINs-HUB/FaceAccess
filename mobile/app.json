@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "FaceAccess",
+    "slug": "faceaccess",
+    "scheme": "faceaccess",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "app.faceaccess.mobile",
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "ios": { "bundleIdentifier": "app.faceaccess.mobile" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "recordAudioAndroid": false,
+          "cameraPermission": "Use your camera to check which photos include you."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B1020",
+          "image": "./assets/mark.png",
+          "imageWidth": 88
+        }
+      ]
+    ]
+  }
+}
