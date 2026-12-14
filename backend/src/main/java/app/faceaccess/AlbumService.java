@@ -1,0 +1,104 @@
+package app.faceaccess;
+
+import java.io.*;
+import java.security.*;
+import java.util.*;
+import org.springframework.data.mongodb.gridfs.GridFsTemplate;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.index.Index;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.query.Query;
+import static org.springframework.data.mongodb.core.query.Criteria.where;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
+import org.bson.Document;
+
+@Service
+class AlbumService {
+    private final Albums albums;
+    private final GridFsTemplate files;
+    private final PhotoCipher cipher;
+    private final Shares shares;
+
+    AlbumService(Albums albums, GridFsTemplate files, PhotoCipher cipher, Shares shares, MongoTemplate mongo) {
+        this.albums=albums;
+        this.files=files;
+        this.cipher=cipher;
+        this.shares=shares;
+        mongo.indexOps("fs.files").ensureIndex(new Index().on("metadata.albumId",Sort.Direction.ASC)
+            .on("filename",Sort.Direction.ASC).unique());
+    }
+
+    Album owned(String user,String id) {
+        return albums.findByIdAndOwnerId(id,user).orElseThrow(()->new ResponseStatusException(NOT_FOUND));
+    }
+
+    // Serialize writes on this single instance so deletion cannot race a late upload.
+    synchronized Album rename(String user,String id,String title) {
+        var old=owned(user,id);
+        return albums.save(new Album(old.id(),user,title,old.createdAt()));
+    }
+
+    synchronized void remove(String user,String id) {
+        owned(user,id);
+        shares.deleteByAlbumId(id);
+        files.delete(inAlbum(id));
+        albums.deleteById(id);
+    }
+
+    private Query inAlbum(String album) {
+        return Query.query(where("metadata.albumId").is(album));
+    }
+
+    private Query item(String album,String photo) {
+        return inAlbum(album).addCriteria(where("filename").is(photo));
+    }
+
+    synchronized String store(String user,String album,byte[] image) {
+        owned(user,album);
+        String photo=UUID.randomUUID().toString();
+        byte[] data=cipher.seal(image,album+"/"+photo);
+        files.store(new ByteArrayInputStream(data),photo,new Document("albumId",album));
+        return photo;
+    }
+
+    List<String> photos(String user,String album) {
+        owned(user,album);
+        List<String> ids=new ArrayList<>();
+        for(var file:files.find(inAlbum(album))) ids.add(file.getFilename());
+        return ids;
+    }
+
+    byte[] read(String user,String album,String photo) {
+        owned(user,album);
+        var file=files.findOne(item(album,photo));
+        if(file==null) throw new ResponseStatusException(NOT_FOUND);
+        try(var stream=files.getResource(file).getInputStream()) {
+            return cipher.open(stream.readAllBytes(),album+"/"+photo);
+        } catch(IOException | IllegalStateException failure) {
+            throw new ResponseStatusException(SERVICE_UNAVAILABLE);
+        }
+    }
+
+    synchronized void deletePhoto(String user,String album,String photo) {
+        owned(user,album);
+        files.delete(item(album,photo));
+    }
+
+    synchronized String issue(String user,String album,boolean download) {
+        owned(user,album);
+        byte[] token=new SecureRandom().generateSeed(32);
+        try {
+            String digest=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token));
+            String id=shares.findByAlbumId(album).map(Share::id).orElse(null);
+            shares.save(new Share(id,album,digest,download));
+            return "faceaccess://invite#"+Base64.getUrlEncoder().withoutPadding().encodeToString(token);
+        } catch(NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+
+    synchronized void revoke(String user,String album) {
+        owned(user,album);
+        shares.deleteByAlbumId(album);
+    }
+}
