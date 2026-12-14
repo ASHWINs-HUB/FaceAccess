@@ -27,8 +27,9 @@ export function library(token: string) {
         })
       ).data.link,
     revoke: (id: string) => client.delete("/" + id + "/shares"),
-    upload: (id: string, asset: ImagePickerAsset) => {
+    upload: (id: string, asset: ImagePickerAsset, faceConsent = false) => {
       const data = new FormData();
+      data.append("faceConsent", String(faceConsent));
       data.append("file", {
         uri: asset.uri,
         name: "photo",

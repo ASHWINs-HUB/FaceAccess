@@ -44,9 +44,10 @@ class AlbumController {
     void delete(Principal p,@PathVariable String id) { service.remove(p.getName(),id); }
 
     @PostMapping("/{id}/photos") @ResponseStatus(CREATED)
-    Map<String,String> upload(Principal p,@PathVariable String id,@RequestParam MultipartFile file) {
+    Map<String,String> upload(Principal p,@PathVariable String id,@RequestParam MultipartFile file,
+                              @RequestParam(defaultValue="false") boolean faceConsent) {
         service.owned(p.getName(),id);
-        return Map.of("id",service.store(p.getName(),id,PhotoInput.normalize(file)),"status","STORED");
+        return service.store(p.getName(),id,PhotoInput.normalize(file),faceConsent);
     }
 
     @GetMapping("/{id}/photos")

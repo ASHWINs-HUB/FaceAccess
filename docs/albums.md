@@ -10,7 +10,7 @@ Send a valid owner bearer on every request. Inaccessible albums and missing imag
 |---|---|
 | GET or POST collection root | List newest first or create with a title of 1–80 characters |
 | GET, PATCH or DELETE /{id} | Inspect, rename with a title or remove the album and files |
-| POST /{id}/photos | Multipart field file. Returns id and STORED status |
+| POST /{id}/photos | Multipart field file. Optional faceConsent flag. Returns id and STORED, NO_FACES or INDEXED |
 | GET /{id}/photos | Array of photo IDs |
 | GET or DELETE /{id}/photos/{photo} | Authenticated JPEG response with no-store or deletion |
 | POST /{id}/shares | Body {"allowDownload":false}. Returns a one-time display link and replaces the previous secret |

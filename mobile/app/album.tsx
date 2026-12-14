@@ -61,19 +61,46 @@ function Album({
       { text: "Delete", style: "destructive", onPress: () => run(task) },
     ]);
   }
-  async function upload(assets: Picker.ImagePickerAsset[]) {
+  async function upload(assets: Picker.ImagePickerAsset[], consent = false) {
+    let indexed = 0,
+      empty = 0;
     setFailed([]);
     setMessage("Uploading " + assets.length + " photos…");
     const errors = await uploadBatch(
       assets,
-      (a) => api.upload(id, a),
+      async (a) => {
+        const response = await api.upload(id, a, consent);
+        if (response.data.status === "INDEXED") indexed++;
+        if (response.data.status === "NO_FACES") empty++;
+      },
       (count) => setMessage("Processed " + count + " of " + assets.length),
     );
     setFailed(errors);
     setMessage(
-      assets.length - errors.length + " stored · " + errors.length + " failed",
+      assets.length -
+        errors.length +
+        " stored · " +
+        errors.length +
+        " failed" +
+        (consent
+          ? " · " + indexed + " indexed · " + empty + " without detected faces"
+          : ""),
     );
     await photos.refetch();
+  }
+  function review(assets: Picker.ImagePickerAsset[]) {
+    Alert.alert(
+      "How should we store these photos?",
+      "Storage alone does not analyze faces. Research indexing creates encrypted face measurements for matching until the photo is deleted. Choose it only for synthetic images or if everyone pictured agreed to biometric processing.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Store only", onPress: () => run(() => upload(assets)) },
+        {
+          text: "Consent confirmed · Index",
+          onPress: () => run(() => upload(assets, true)),
+        },
+      ],
+    );
   }
   async function pick() {
     const result = await Picker.launchImageLibraryAsync({
@@ -82,7 +109,7 @@ function Album({
       selectionLimit: 10,
       quality: 1,
     });
-    if (!result.canceled) await upload(result.assets);
+    if (!result.canceled) review(result.assets);
   }
   async function invalidate() {
     await cache.invalidateQueries({ queryKey: ["albums", owner] });
@@ -109,7 +136,7 @@ function Album({
         <Action
           secondary
           label="Retry failed photos"
-          onPress={busy ? undefined : () => run(() => upload(failed))}
+          onPress={busy ? undefined : () => review(failed)}
         />
       )}
       {photos.isLoading && <Copy>Loading photos…</Copy>}

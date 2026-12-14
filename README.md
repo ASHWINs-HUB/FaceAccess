@@ -22,6 +22,8 @@ Choose **Open an invitation → Use sample code → Review privacy notice → De
 
 ## Project map
 
+- [Optional face indexing and research model terms](docs/recognition.md)
+
 - [MVP and evaluation plan](docs/product.md)
 - [Trust boundaries and REST contracts](docs/architecture.md)
 - [MongoDB collections and indexes](docs/schema.md)

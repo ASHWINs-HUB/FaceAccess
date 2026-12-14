@@ -28,6 +28,37 @@ class AlbumTest {
     @Autowired Shares shares;
     @Autowired AuthService auth;
 
+    @Autowired FaceSets faceSets;
+    @Autowired FaceIndex index;
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="RUN_AI_TEST",matches="yes")
+    void researchPipeline() throws Exception {
+        String owner=token(), header="Authorization";
+        var created=mvc.perform(post("/v1/albums").header(header,owner).contentType("application/json")
+            .content("{\"title\":\"Synthetic\"}")).andExpect(status().isCreated()).andReturn();
+        String id=json.readTree(created.getResponse().getContentAsString()).get("id").asText();
+        String album="/v1/albums/"+id, photos=album+"/photos";
+        byte[] fixture=java.nio.file.Files.readAllBytes(java.nio.file.Path.of("../ai-service/tests/two-drawings.jpg"));
+        var plain=mvc.perform(multipart(photos).file("file",fixture).header(header,owner))
+            .andExpect(jsonPath("$.status").value("STORED")).andReturn();
+        assertThat(faceSets.existsById(json.readTree(plain.getResponse().getContentAsString())
+            .get("id").asText())).isFalse();
+        var result=mvc.perform(multipart(photos).file("file",fixture).param("faceConsent","true")
+            .header(header,owner)).andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("INDEXED"))
+            .andExpect(jsonPath("$.vectors").doesNotExist()).andReturn();
+        String photo=json.readTree(result.getResponse().getContentAsString()).get("id").asText();
+        var set=faceSets.findById(photo).orElseThrow();
+        assertThat(set.ciphertext()).hasSize(2*512*4+88);
+        var probe=index.extract(PhotoInput.normalize(new MockMultipartFile("file",fixture))).vectors()[0];
+        assertThat(index.scores(id,set,probe)[0]).isGreaterThan(0.999);
+        assertThatThrownBy(()->index.scores("other",set,probe)).isInstanceOf(IllegalArgumentException.class);
+        mvc.perform(delete(photos+"/"+photo).header(header,owner)).andExpect(status().isNoContent());
+        assertThat(faceSets.existsById(photo)).isFalse();
+        mvc.perform(delete(album).header(header,owner)).andExpect(status().isNoContent());
+    }
+
     private String token() {
         return "Bearer "+auth.register(UUID.randomUUID()+"@example.com","sample password").accessToken();
     }

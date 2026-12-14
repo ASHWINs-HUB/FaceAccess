@@ -20,8 +20,13 @@ class AlbumService {
     private final GridFsTemplate files;
     private final PhotoCipher cipher;
     private final Shares shares;
+    private final FaceIndex index;
+    private final FaceSets faces;
 
-    AlbumService(Albums albums, GridFsTemplate files, PhotoCipher cipher, Shares shares, MongoTemplate mongo) {
+    AlbumService(Albums albums, GridFsTemplate files, PhotoCipher cipher, Shares shares, MongoTemplate mongo,
+                 FaceIndex index, FaceSets faces) {
+        this.index=index;
+        this.faces=faces;
         this.albums=albums;
         this.files=files;
         this.cipher=cipher;
@@ -43,6 +48,7 @@ class AlbumService {
     synchronized void remove(String user,String id) {
         owned(user,id);
         shares.deleteByAlbumId(id);
+        faces.deleteByAlbumId(id);
         files.delete(inAlbum(id));
         albums.deleteById(id);
     }
@@ -55,12 +61,26 @@ class AlbumService {
         return inAlbum(album).addCriteria(where("filename").is(photo));
     }
 
-    synchronized String store(String user,String album,byte[] image) {
+    Map<String,String> store(String user,String album,byte[] image,boolean consent) {
+        owned(user,album);
+        var result=consent ? index.extract(image) : null;
+        return persist(user,album,image,result);
+    }
+
+    private synchronized Map<String,String> persist(String user,String album,byte[] image,
+                                                    FaceIndex.Extraction result) {
         owned(user,album);
         String photo=UUID.randomUUID().toString();
         byte[] data=cipher.seal(image,album+"/"+photo);
         files.store(new ByteArrayInputStream(data),photo,new Document("albumId",album));
-        return photo;
+        try {
+            if(result!=null) index.save(album,photo,result);
+            String status=result==null ? "STORED" : result.vectors().length==0 ? "NO_FACES" : "INDEXED";
+            return Map.of("id",photo,"status",status);
+        } catch(RuntimeException failure) {
+            files.delete(item(album,photo));
+            throw failure;
+        }
     }
 
     List<String> photos(String user,String album) {
@@ -83,6 +103,7 @@ class AlbumService {
 
     synchronized void deletePhoto(String user,String album,String photo) {
         owned(user,album);
+        faces.deleteByPhotoIdAndAlbumId(photo,album);
         files.delete(item(album,photo));
     }
 

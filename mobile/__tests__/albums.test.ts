@@ -16,3 +16,23 @@ test("image credentials travel only in headers", () => {
   expect(source.uri).not.toContain("private-token");
   expect(source.headers.Authorization).toBe("Bearer private-token");
 });
+
+test("face indexing requires explicit opt-in on each upload", async () => {
+  const axios = require("axios").default;
+  const post = jest.fn().mockResolvedValue({});
+  const mock = jest.spyOn(axios, "create").mockReturnValue({ post });
+  const append = jest.spyOn(FormData.prototype, "append");
+  try {
+    const api = library("test");
+    const asset = { uri: "file:///sample.jpg", width: 32, height: 32 };
+    await api.upload("album", asset);
+    expect(append).toHaveBeenCalledWith("faceConsent", "false");
+    append.mockClear();
+    await api.upload("album", asset, true);
+    expect(append).toHaveBeenCalledWith("faceConsent", "true");
+    expect(post).toHaveBeenCalledTimes(2);
+  } finally {
+    append.mockRestore();
+    mock.mockRestore();
+  }
+});
