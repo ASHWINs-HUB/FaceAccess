@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+dist/
+coverage/
+.env*
+!.env.example
+*.jks
+*.keystore
+*.onnx
+*.log
+target/
+__pycache__/
+.venv/
