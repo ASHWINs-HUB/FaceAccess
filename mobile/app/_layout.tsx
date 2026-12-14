@@ -1,7 +1,8 @@
 import "../global.css";
 import { Stack, SplashScreen } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useSession, restore } from "../services/session";
+import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   useFonts,
@@ -16,15 +17,22 @@ const client = new QueryClient({
 });
 export default function Layout() {
   const p = usePalette();
+  const session = useSession();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    restore()
+      .catch(() => {})
+      .finally(() => setReady(true));
+  }, []);
   const [loaded, error] = useFonts({
     Regular: Inter_400Regular,
     Semi: Inter_600SemiBold,
     Bold: Inter_700Bold,
   });
   useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync();
-  }, [loaded, error]);
-  if (!loaded && !error) return null;
+    if (ready && (loaded || error)) SplashScreen.hideAsync();
+  }, [loaded, error, ready]);
+  if (!ready || (!loaded && !error)) return null;
   return (
     <QueryClientProvider client={client}>
       <StatusBar style={p.dark ? "light" : "dark"} />
@@ -33,7 +41,18 @@ export default function Layout() {
           headerShown: false,
           contentStyle: { backgroundColor: p.bg },
         }}
-      />
+      >
+        <Stack.Protected guard={!session}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="login" />
+          <Stack.Screen name="register" />
+        </Stack.Protected>
+        <Stack.Protected guard={!!session}>
+          <Stack.Screen name="owner" />
+        </Stack.Protected>
+        <Stack.Screen name="invite" />
+        <Stack.Screen name="consent" />
+      </Stack>
     </QueryClientProvider>
   );
 }

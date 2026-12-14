@@ -8,4 +8,4 @@ Inter 700 for 34 pt headings and 20 pt brand, 400 for 16/24 body, 600 for 16 pt 
 - Welcome → paste invitation or faceaccess://invite → notice → explicit consent → camera permission → scanner → progress → result → matched grid → full-screen viewer. No owner tabs during verification. Back cancels capture. End session purges local data. Replace custom scheme with verified HTTPS app links before distributing secrets.
 - Use skeletons during fetch, a create action for empty albums, retry for network failure and neutral wording for zero matches. Never show partial results while verification is pending.
 
-The first build ends at account forms and consent review. The remaining screens depend on trusted service responses.
+The native build supports owner signup, sign-in, session restoration and sign-out. The owner landing page has no albums yet. Guest access ends at consent review.

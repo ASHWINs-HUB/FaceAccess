@@ -2,7 +2,7 @@
 
 **Your Face. Your Photos. Your Privacy.**
 
-An Android-first experiment in private event photo delivery. The planned system lets a guest find photos through a live check without creating an account. The current build is an offline navigation prototype. Use fictional details only.
+An Android-first experiment in private event photo delivery. The planned system lets a guest find photos through a live check without creating an account. Owner authentication is available in the native build. Guest verification remains a preview. Use fictional details only.
 
 ## Try the mobile foundation on Windows
 
@@ -16,9 +16,9 @@ npm test
 npx expo export --platform android
 ```
 
-For a native debug build install JDK 17 for Android Gradle, configure ANDROID_HOME and run `npx expo run:android`. The backend will use Java 21 separately. The export command bundles JavaScript and assets only. For a quick preview use `npx expo start --web`.
+For a native debug build install JDK 17 for Android Gradle, configure ANDROID_HOME and run `npx expo run:android`. The backend uses Java 21 separately. The export command bundles JavaScript and assets only. For a quick preview use `npx expo start --web`.
 
-Choose **Open an invitation → Use sample code → Review privacy notice → Decline and exit**. Try the two owner forms. Submission and camera capture remain disabled. No database, credentials or participant data are needed.
+Choose **Open an invitation → Use sample code → Review privacy notice → Decline and exit**. For registration and sign-in, follow the [Windows authentication guide](docs/auth.md). Camera capture remains disabled.
 
 ## Project map
 
