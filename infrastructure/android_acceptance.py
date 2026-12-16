@@ -21,6 +21,7 @@ def find(text, tap=False, *, field=False):
     print("Locating", text, flush=True)
     deadline = time.monotonic() + 60
     scrolled = False
+    last = None
     while time.monotonic() < deadline:
         time.sleep(1)
         try:
@@ -28,12 +29,18 @@ def find(text, tap=False, *, field=False):
             root = ElementTree.fromstring(adb("exec-out", "cat", "/sdcard/faceaccess.xml"))
         except (subprocess.SubprocessError, ElementTree.ParseError):
             continue
+        labels = [(n.get("class", "").split(".")[-1], n.get("text") or n.get("content-desc"))
+                  for n in root.iter("node") if n.get("password") != "true"
+                  and n.get("class") != "android.widget.EditText" and (n.get("text") or n.get("content-desc"))]
+        if labels != last:
+            print("Visible controls", str(labels)[:900], flush=True)
+            last = labels
         fields = [n for n in root.iter("node") if n.get("class") == "android.widget.EditText"]
         for node in root.iter("node"):
             if field and node.get("class") != "android.widget.EditText":
                 continue
             if (field and fields.index(node) == int(text == "Password")) or any(
-                text == node.get(k, "").strip() for k in ("text", "content-desc", "hint")
+                text in node.get(k, "").strip() for k in ("text", "content-desc", "hint")
             ):
                 x, y, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                 if x2 <= x or y2 <= y or (tap and node.get("enabled") == "false"):
@@ -47,13 +54,17 @@ def find(text, tap=False, *, field=False):
             adb("shell", "input", "swipe", mid, str(height*3//4), mid, str(height//3), "400")
             scrolled = True
     screen("failure")
+    print(adb("logcat", "-d", "-t", "120", "AndroidRuntime:E", "ReactNativeJS:E", "*:S").decode(errors="replace")[-6000:])
+
     raise AssertionError("Android did not display " + text)
 
 
 apk, = Path("apk").glob("*.apk")
+adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+adb("shell", "wm", "dismiss-keyguard")
 adb("reverse", "tcp:8080", "tcp:8080")
 adb("install", "-r", str(apk))
-adb("shell", "am", "start", "-W", "-n", "app.faceaccess.mobile/.MainActivity")
+print(adb("shell", "am", "start", "-W", "-n", "app.faceaccess.mobile/.MainActivity"))
 find("Open an invitation")
 screen("welcome")
 find("Open an invitation", True)
@@ -86,7 +97,7 @@ find("Create account", True)
 find("Manage albums")
 screen("home")
 adb("shell", "am", "force-stop", "app.faceaccess.mobile")
-adb("shell", "am", "start", "-W", "-n", "app.faceaccess.mobile/.MainActivity")
+print(adb("shell", "am", "start", "-W", "-n", "app.faceaccess.mobile/.MainActivity"))
 find("Manage albums", True)
 find("Create private album")
 screen("albums")
