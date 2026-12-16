@@ -16,10 +16,10 @@ An event photographer wants to deliver group photos without publishing a searcha
 | Gallery | Only matched ready images open in grid and full screen. Check each original, thumbnail and download on the server. Empty results reveal no album contents. |
 | Erasure | End or expire a viewer session, clear memory and invalidate grants. Remove owner photo ciphertext and face records on deletion. |
 
-Defer QR, configurable expiry, background queues, duplicate detection, stronger presentation attack defenses, analytics and notifications. No public search, facial enrollment or administrative website.
+QR sharing, 24-hour expiry, queued uploads, duplicate detection, aggregate completion counts and optional alerts are implemented. Configurable expiry and stronger presentation attack defenses remain open. No public search, facial enrollment or administrative website.
 
 ## Release gates
 
 Android first, retain iOS compatibility. Verify with TalkBack, large text, both themes, offline recovery and a small phone. Require HTTPS, secret rotation rehearsal, rate limits and negative authorization tests. Never log images, templates, link secrets or tokens. No real participant access until privacy review, consent process and model license clearance.
 
-A false acceptance exposes another person's photo. A false rejection hides a legitimate match. Evaluate both on separate consented calibration and held-out events across lighting, pose, demographic groups and gallery sizes. Record wrong grants per impostor trial and missed grants per genuine trial with sample counts and confidence intervals. Report end-to-end gallery leakage separately. Measure mean and p95 verification, upload processing and API times with device, network and load recorded. Set release thresholds before held-out testing. No results yet.
+A false acceptance exposes another person's photo. A false rejection hides a legitimate match. Evaluate both on separate consented calibration and held-out events across lighting, pose, demographic groups and gallery sizes. Record wrong grants per impostor trial and missed grants per genuine trial with sample counts and confidence intervals. Report end-to-end gallery leakage separately. Measure mean and p95 verification, upload processing and API times with device, network and load recorded. Set release thresholds before held-out testing. See [test evidence](progress.md) for synthetic measurements. Human error rates remain unknown.

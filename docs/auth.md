@@ -39,7 +39,7 @@ $env:EXPO_PUBLIC_API_URL = "http://127.0.0.1:8080/v1"
 npx expo run:android
 ```
 
-Try creating a fictional account, closing and reopening the app, signing out, then signing back in. Only native development builds accept this loopback HTTP address. Deployed endpoints require HTTPS. Web remains a guest preview. Stop Spring with Ctrl+C and run docker compose stop mongo at the repository root.
+Try creating a fictional account, closing and reopening the app, signing out, then signing back in. Native development builds and the USB research APK accept this loopback HTTP address. Deployed endpoints require HTTPS. Web remains a guest preview. Stop Spring with Ctrl+C and run docker compose stop mongo at the repository root.
 
 ## API checks in Postman
 

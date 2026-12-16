@@ -1,6 +1,6 @@
 # Viewer verification • local research only
 
-This phase returns a potential match count. It cannot display or download guest photos. Leave verification off with real event albums. The motion heuristic accepted a rotated drawing during testing. It cannot establish genuine presence or reliably resist replays, screens, masks or synthetic media. The system has no calibrated threshold or measured accuracy on people.
+The gallery exposes only the session’s matched photo IDs and honors the current export policy. Leave verification off with real event albums. The motion heuristic accepted a rotated drawing during testing. It cannot establish genuine presence or reliably resist replays, screens, masks or synthetic media. The system has no calibrated threshold or measured accuracy on people.
 
 ## Run a controlled test
 
@@ -15,7 +15,7 @@ Without this variable Spring returns 503 for challenge creation. The integration
 1. Run the native build using the [Windows instructions](auth.md). Upload a test image with indexing enabled. Generate an invitation under album settings.
 2. Open the link or paste it into Open an invitation. The DEMO code keeps the camera disabled. Review the notice before tapping Agree and continue.
 3. Start the camera check and grant permission. Capture a straight pose, tilt toward the prompted shoulder and return upright. Keep one face visible. Cancel or leave the screen to clear local captures.
-4. Review the potential match count and end the session. Try denial, cancellation, backgrounding and revoking an invitation during the flow. Verify orientation on each device. A native Android or iOS run is still required.
+4. Open a matching preview, check export permissions and end the session. Try denial, cancellation, backgrounding and revoking an invitation during the flow. Verify orientation on each device. Physical camera validation is still required.
 
 ## API and lifecycle
 
@@ -25,4 +25,8 @@ Without this variable Spring returns 503 for challenge creation. The integration
 - GET and DELETE /v1/viewer/session use X-Viewer-Token. The token is held in memory and is independent of owner JWTs. The server rechecks the share digest on status reads. Link rotation or revocation blocks use. Session expiry is ten minutes. A failed end request can leave a session active until expiry.
 - Challenge, replay and session caches are process-local. A restart clears them. Use a single Spring instance only. No viewer frame or probe is stored in MongoDB. Camera files are transient on device and deletion is best effort. Crashes can interrupt cleanup. Managed runtime memory and transport buffers cannot be guaranteed to be promptly erased.
 
-Before release require verified HTTPS links, stronger presentation attack controls, independent security testing, bounded inference resources, calibrated recognition, and fresh photo-level permission checks on every gallery request. A matched count can itself reveal presence at an event.
+Before release require verified HTTPS links, stronger presentation attack controls, independent security testing, bounded inference resources, and calibrated recognition. A matched count can itself reveal presence at an event.
+
+## Personalized gallery
+
+Send X-Viewer-Token on GET /v1/viewer/photos and /v1/viewer/photos/{id}/{mode}. Modes are thumbnail (up to 360 pixels on the longest side), view (up to 1440) and download (normalized JPEG). An unmatched or deleted identifier returns 404. A forbidden download or invalid session returns 403. Responses use no-store. The export action opens the operating system share sheet. Disabling downloads cannot prevent screenshots, saving a preview or forwarding an earlier export.

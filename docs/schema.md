@@ -1,18 +1,14 @@
-# MongoDB schema v1
+# Storage and expiry
 
-Use ObjectId references, UTC dates, createdAt on all records and schema validators. U means unique. TTL means an expiresAt index with expireAfterSeconds zero. TTL cleanup is delayed, so compare timestamps at every read.
-
-| Collection | Required fields beyond _id | Indexes |
+| Location | Key and indexes | Contents and removal |
 |---|---|---|
-| users | emailCanonical, passwordHash | emailCanonical U |
-| albums | ownerId, title, state | ownerId + createdAt |
-| photos | albumId, gridId, mime, status, keyEnvelope, nonce, tag | albumId + status + _id, gridId U |
-| faces | albumId, photoId, ordinal, modelVersion, ciphertext, keyEnvelope, nonce, tag | photoId + ordinal U, albumId + modelVersion |
-| shares | albumId, secretDigest, allowDownload, revokedAt nullable | secretDigest U, albumId |
-| challenges | shareId, nonceDigest, actions, consentVersion, acceptedAt, consumedAt nullable, expiresAt | nonceDigest U, TTL 60s lifetime |
-| sessions | shareId, albumId, tokenDigest, expiresAt | tokenDigest U, shareId, TTL 10 min lifetime |
-| grants | sessionId, photoId, expiresAt | sessionId + photoId U, TTL same as session |
-| revokedTokens | jwtId, expiresAt | jwtId U, TTL |
-| fs.files and fs.chunks | GridFS ciphertext only, opaque filename | files_id + n U on chunks |
+| users | Owner ID, unique canonical email | Argon2id password hash and creation time. Demo accounts persist until database cleanup. |
+| revokedTokens | JWT ID, TTL on expiresAt | Logged-out token IDs. Spring separately checks the 15-minute token lifetime. |
+| albums | Album ID, ownerId and descending createdAt | Title and creation time. Owner ID scopes all management requests. |
+| fs.files and fs.chunks | Unique albumId plus filename, indexed fingerprint | Random photo UUID, album metadata and encrypted normalized JPEG. Keyed fingerprint scopes duplicate checks to album and consent mode. |
+| faces | Photo ID, indexed albumId | Model version, confirmation timestamp and encrypted 512-dimensional float vectors for that photo. Deleted with the photo or album. |
+| shares | Unique albumId, unique digest, TTL on expiresAt | SHA-256 of invitation secret, download permission and 24-hour expiry. Rotation replaces the current digest. |
+| Spring process | Bounded caches | Challenges 60 seconds, session grants and exact replay markers up to ten minutes, processing jobs 15 minutes and aggregate completion counters up to one day. Restart clears these. |
+| Device | SecureStore and transient state | Owner token and alert preference in SecureStore. Viewer token in memory. Temporary images are removed on a best-effort basis. |
 
-Digest random secrets with SHA-256. No raw viewer identifiers. On revocation disable the share first, then purge sessions, challenges and grants. On album deletion mark unavailable before cascading through shares, photos, faces and GridFS. Retry incomplete cleanup and reconcile orphan chunks. Retain owner templates only while the photo is active. Define backup erasure deadlines before pilot.
+TTL indexes clean up asynchronously. The application checks expiry before granting access. Data deletion spans several MongoDB operations. An interruption can leave orphaned data. Add reconciliation and backup erasure before holding participant data.

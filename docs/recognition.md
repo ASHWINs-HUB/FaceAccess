@@ -52,3 +52,5 @@ Choose and freeze a threshold using calibration data and a documented false-acce
 ### Local engineering measurement
 
 A CPU-only loopback run on the Codex cloud computer used the included 520×320 two-drawing JPEG, one warm-up and 20 sequential POST /extract requests over one HTTPX connection. All 20 returned two vectors. Mean elapsed time was 134.9 ms and nearest-rank p95 was 212.7 ms, measured with Python perf_counter through response JSON parsing. This small synthetic run excludes Spring, MongoDB, camera capture, device networking and liveness. It provides no human accuracy evidence or production latency guarantee.
+
+The evaluation tool also reports overall accuracy (all correct decisions divided by all trials) and approximate Wilson 95% intervals for accuracy, FAR and FRR. Accuracy depends on the pair mix. These intervals assume independent trials. If people recur across pairs, use participant-level resampling for the final study. A zero observed error count still permits a nonzero underlying error rate.
