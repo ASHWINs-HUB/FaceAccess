@@ -76,3 +76,52 @@ def test_evaluation(tmp_path):
     report = evaluate(engine, manifest, 0.5)
     assert report["FAR"] == report["FRR"] == 1
     assert report["detection_rejections"]["same"] == 1
+
+
+@pytest.mark.parametrize("angles,valid", [
+    ([0, 24, 0], True), ([0, -24, 0], False), ([0, 0, 0], False), ([0, 24, 20], False)
+])
+def test_motion(angles, valid):
+    from services.engine import check_motion
+    from unittest.mock import Mock
+    engine = Mock()
+    vector = np.eye(512)[0]
+    engine.observations.side_effect = [[(vector, angle)] for angle in angles]
+    if valid:
+        assert check_motion(engine, [1, 2, 3], "left", .7) == vector.tolist()
+    else:
+        with pytest.raises(ValueError):
+            check_motion(engine, [1, 2, 3], "left", .7)
+
+
+def test_motion_rejects_identity_change_and_groups():
+    from services.engine import check_motion
+    from unittest.mock import Mock
+    engine = Mock()
+    a, b = np.eye(512)[:2]
+    for rows in ([[(a, 0)], [(b, 23)], [(a, 0)]], [[(a, 0), (b, 0)]], [[]]):
+        engine.observations.side_effect = rows
+        with pytest.raises(ValueError):
+            check_motion(engine, [1, 2, 3], "left", .7)
+
+
+@pytest.mark.skipif(os.getenv("RESEARCH_ONLY") != "yes", reason="requires licensed weights")
+def test_two_synthetic_tilt_directions(monkeypatch):
+    from base64 import b64encode
+    monkeypatch.setenv("AI_TOKEN", TOKEN)
+    portrait = cv2.imdecode(np.frombuffer(DRAWINGS, np.uint8), cv2.IMREAD_COLOR)[:, :260]
+
+    def frame(angle):
+        transform = cv2.getRotationMatrix2D((130, 160), angle, 1)
+        rotated = cv2.warpAffine(portrait, transform, (260, 320))
+        return b64encode(cv2.imencode(".jpg", rotated)[1]).decode()
+
+    with TestClient(app, headers=AUTH) as api:
+        for direction, angle in (("left", -24), ("right", 18)):
+            body = dict(direction=direction, minimum=0.5,
+                        frames=[frame(0), frame(angle), frame(2)])
+            response = api.post("/motion", json=body)
+            assert response.status_code == 200
+            assert len(response.json()["vectors"][0]) == 512
+            body["frames"][1] = body["frames"][0]
+            assert api.post("/motion", json=body).status_code == 422

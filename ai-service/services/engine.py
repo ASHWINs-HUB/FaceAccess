@@ -57,6 +57,9 @@ class Engine:
         return unit(self.model.run(None, {self.input_name: blob})[0][0])
 
     def extract(self, raw):
+        return [vector.tolist() for vector, _ in self.observations(raw)]
+
+    def observations(self, raw):
         if not raw.startswith(b"\xff\xd8\xff"):
             raise ValueError("expected JPEG")
         with self.lock:
@@ -74,5 +77,29 @@ class Engine:
                 return []
             if len(rows) > 64:
                 raise ValueError("too many faces")
-            return [self.embed(align(image, row[4:14].reshape(5, 2) / scale)).tolist()
-                    for row in rows]
+            result = []
+            for row in rows:
+                points = row[4:14].reshape(5, 2) / scale
+                dx, dy = points[1] - points[0]
+                roll = float(np.degrees(np.arctan2(dy, dx)))
+                result.append((self.embed(align(image, points)), roll))
+            return result
+
+
+def check_motion(engine, frames, direction, minimum):
+    """Basic research motion heuristic on unmirrored front-camera images."""
+    if len(frames) != 3 or direction not in ("left", "right") or not 0 < minimum <= 1:
+        raise ValueError()
+    sequence = []
+    for image in frames:
+        observations = engine.observations(image)
+        if len(observations) != 1:
+            raise ValueError()
+        sequence.append(observations[0])
+    (first, start), (second, tilt), (third, end) = sequence
+    signed = tilt if direction == "left" else -tilt
+    if not (abs(start) <= 7 and 15 <= signed <= 40 and abs(end) <= 7):
+        raise ValueError()
+    if min(cosine(first, second), cosine(first, third), cosine(second, third)) < minimum:
+        raise ValueError()
+    return unit(first + second + third).tolist()

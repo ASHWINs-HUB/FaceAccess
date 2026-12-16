@@ -51,8 +51,8 @@ class Security {
         // Only explicit Authorization headers authenticate requests. No cookie sessions.
         return http.csrf(c -> c.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(a -> a.requestMatchers(POST, "/v1/auth/register", "/v1/auth/login")
-                .permitAll().anyRequest().authenticated())
+            .authorizeHttpRequests(a -> a.requestMatchers(POST, "/v1/auth/register", "/v1/auth/login", "/v1/viewer/challenges", "/v1/viewer/verify")
+                .permitAll().requestMatchers("/v1/viewer/session").permitAll().anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(withDefaults())).build();
     }
 }

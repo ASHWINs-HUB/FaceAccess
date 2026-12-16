@@ -21,6 +21,7 @@ record Share(@Id String id, @Indexed(unique=true) String albumId,
              @Indexed(unique=true) String digest, boolean allowDownload) {}
 
 interface Shares extends MongoRepository<Share,String> {
+    Optional<Share> findByDigest(String digest);
     Optional<Share> findByAlbumId(String albumId);
     void deleteByAlbumId(String albumId);
 }

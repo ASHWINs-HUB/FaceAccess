@@ -21,6 +21,7 @@ record FaceSet(@Id String photoId, @Indexed String albumId, String version,
 
 interface FaceSets extends MongoRepository<FaceSet,String> {
     void deleteByPhotoIdAndAlbumId(String photoId,String albumId);
+    List<FaceSet> findTop101ByAlbumId(String albumId);
     void deleteByAlbumId(String albumId);
 }
 
@@ -69,6 +70,26 @@ class FaceIndex {
 
     private String context(String album, String photo) {
         return "faces/" + VERSION + "/" + album + "/" + photo;
+    }
+
+    float[] motion(byte[][] frames, String direction, double threshold) {
+        if (client == null) throw new ResponseStatusException(SERVICE_UNAVAILABLE);
+        byte[] payload = null;
+        try {
+            payload = json.writeValueAsBytes(Map.of("frames", frames, "direction", direction, "minimum", threshold));
+            var result = client.post().uri("/motion").contentType(MediaType.APPLICATION_JSON)
+                .body(payload).retrieve().body(Extraction.class);
+            if (result == null || !VERSION.equals(result.version()) || result.vectors().length != 1
+                    || result.vectors()[0].length != 512) throw new IllegalArgumentException();
+            return result.vectors()[0];
+        } catch (org.springframework.web.client.HttpClientErrorException failure) {
+            throw new ResponseStatusException(failure.getStatusCode().value()==422 ?
+                org.springframework.http.HttpStatus.FORBIDDEN : SERVICE_UNAVAILABLE);
+        } catch (Exception failure) {
+            throw new ResponseStatusException(SERVICE_UNAVAILABLE);
+        } finally {
+            if (payload != null) Arrays.fill(payload, (byte)0);
+        }
     }
 
     void save(String album, String photo, Extraction result) {

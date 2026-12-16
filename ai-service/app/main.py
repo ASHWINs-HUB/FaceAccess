@@ -31,7 +31,7 @@ async def authenticate(request: Request, call_next):
     if len(token) < 32 or not secrets.compare_digest(auth.encode(), ("Bearer " + token).encode()):
         return JSONResponse({}, 401)
     length = request.headers.get("content-length", "")
-    limit = 32 * 1024**2 if request.url.path == "/extract" else 2 * 1024**2
+    limit = 32 * 1024**2 if request.url.path in ("/extract", "/motion") else 2 * 1024**2
     if not length.isdecimal() or len(length) > 9 or int(length) > limit:
         return JSONResponse({}, 413)
     return await call_next(request)
@@ -66,4 +66,24 @@ def match(batch: Comparison):
     try:
         return {"scores": [cosine(batch.probe, row) for row in batch.candidates]}
     except (ValueError, OverflowError):
+        raise HTTPException(422) from None
+
+
+class Sequence(BaseModel):
+    frames: list[bytes] = Field(min_length=3, max_length=3)
+    direction: str
+    minimum: float
+
+
+@app.post("/motion")
+def motion(sequence: Sequence):
+    from base64 import b64decode
+    from services.engine import check_motion
+    try:
+        frames = [b64decode(data, validate=True) for data in sequence.frames]
+        if any(len(frame) > 3 * 1024**2 for frame in frames):
+            raise ValueError()
+        probe = check_motion(app.state.engine, frames, sequence.direction, sequence.minimum)
+        return {"version": VERSION, "vectors": [probe]}
+    except (ValueError, cv2.error):
         raise HTTPException(422) from None
