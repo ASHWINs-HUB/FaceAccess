@@ -24,3 +24,7 @@ test("opening an invitation cannot bypass consent or inherit an earlier approval
   expect(approvedInvitation()).toBe("");
   remember("");
 });
+
+test("the Expo Router decoder handles percent-encoded link values", () => {
+  expect(require("query-string").parse("label=Annual%20Day").label).toBe("Annual Day");
+});

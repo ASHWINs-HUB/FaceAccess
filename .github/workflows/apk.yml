@@ -36,7 +36,7 @@ jobs:
       - name: Permit loopback for adb reverse
         run: |
           mkdir -p android/app/src/main/res/xml
-          echo '<network-security-config><base-config cleartextTrafficPermitted="false"/><domain-config cleartextTrafficPermitted="true"><domain>127.0.0.1</domain></domain-config></network-security-config>' > android/app/src/main/res/xml/research_network.xml
+          echo '<network-security-config><base-config cleartextTrafficPermitted="false"/><domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">127.0.0.1</domain></domain-config></network-security-config>' > android/app/src/main/res/xml/research_network.xml
           sed -i 's@<application @<application android:networkSecurityConfig="\@xml/research_network" @' android/app/src/main/AndroidManifest.xml
           grep -q research_network android/app/src/main/AndroidManifest.xml
       - name: Bundle app for phones and emulators with the Expo preview signing key

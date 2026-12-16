@@ -22,3 +22,10 @@ adapt(
   "(0, _imageSize.default)(isImageInput)",
   '(0, _imageSize.default)(typeof isImageInput === "string" ? _fs.default.readFileSync(isImageInput) : isImageInput)',
 );
+// tar 8 takes an input stream and uses the camel-case onEntry callback.
+const expoTar = path.join(path.dirname(require.resolve("@expo/cli/package.json")), "build/src/utils/npm.js");
+adapt(expoTar,
+  "await pipeline(stream, transformStream, (0, _tar().extract)({",
+  "await (0, _tar().extract)({ input: stream.pipe(transformStream),");
+adapt(expoTar, "onentry: (0, _createFileTransform", "onEntry: (0, _createFileTransform");
+adapt(expoTar, "}, fileList));", "}, fileList);");
