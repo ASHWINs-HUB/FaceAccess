@@ -80,6 +80,6 @@ class ApiErrors {
         };
         var result = ResponseEntity.status(status);
         if (status.value() == 429) result.header("Retry-After", "60");
-        return result.body(Map.of("code", "AUTH_" + status.value(), "requestId", UUID.randomUUID()));
+        return result.body(Map.of("code", "REQUEST_" + status.value(), "requestId", UUID.randomUUID()));
     }
 }

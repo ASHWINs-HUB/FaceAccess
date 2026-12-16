@@ -31,7 +31,8 @@ class AlbumService {
         this.files=files;
         this.cipher=cipher;
         this.shares=shares;
-        mongo.indexOps("fs.files").ensureIndex(new Index().on("metadata.albumId",Sort.Direction.ASC)
+        mongo.indexOps("fs.files").createIndex(new Index().on("metadata.fingerprint",Sort.Direction.ASC));
+        mongo.indexOps("fs.files").createIndex(new Index().on("metadata.albumId",Sort.Direction.ASC)
             .on("filename",Sort.Direction.ASC).unique());
     }
 
@@ -63,16 +64,26 @@ class AlbumService {
 
     Map<String,String> store(String user,String album,byte[] image,boolean consent) {
         owned(user,album);
+        String fingerprint=cipher.fingerprint(album,consent,image);
+        var existing=duplicate(album,fingerprint);
+        if(existing!=null) return existing;
         var result=consent ? index.extract(image) : null;
-        return persist(user,album,image,result);
+        return persist(user,album,image,result,fingerprint);
+    }
+
+    private synchronized Map<String,String> duplicate(String album,String fingerprint) {
+        var match=files.findOne(inAlbum(album).addCriteria(where("metadata.fingerprint").is(fingerprint)));
+        return match==null ? null : Map.of("id",match.getFilename(),"status","DUPLICATE");
     }
 
     private synchronized Map<String,String> persist(String user,String album,byte[] image,
-                                                    FaceIndex.Extraction result) {
+                                                    FaceIndex.Extraction result,String fingerprint) {
         owned(user,album);
+        var existing=duplicate(album,fingerprint);
+        if(existing!=null) return existing;
         String photo=UUID.randomUUID().toString();
         byte[] data=cipher.seal(image,album+"/"+photo);
-        files.store(new ByteArrayInputStream(data),photo,new Document("albumId",album));
+        files.store(new ByteArrayInputStream(data),photo,new Document("albumId",album).append("fingerprint",fingerprint));
         try {
             if(result!=null) index.save(album,photo,result);
             String status=result==null ? "STORED" : result.vectors().length==0 ? "NO_FACES" : "INDEXED";

@@ -68,6 +68,11 @@ class ViewerTest {
         assertThatThrownBy(()->service.require(result.token())).isInstanceOf(ResponseStatusException.class);
     }
 
+    @Test void expiredInvitationFailsBeforeTtlCleanup(){
+        when(shares.findByDigest(anyString())).thenReturn(Optional.of(new Share("s","a","d",false,now)));
+        assertThatThrownBy(this::start).hasMessageContaining("403");
+    }
+
     @Test void disabledByDefault(){
         var disabled=new ViewerService(shares,sets,ai,0);
         assertThatThrownBy(()->disabled.start(secret,"research-v1","ip")).hasMessageContaining("503");

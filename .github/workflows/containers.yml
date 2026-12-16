@@ -27,6 +27,10 @@ jobs:
       - name: Verify local API, database and AI runtime without pretrained weights
         run: |
           docker compose run --rm --no-deps --entrypoint python ai -c 'from app.main import app'
-          curl --retry 18 --retry-connrefused --retry-delay 3 --fail --silent --show-error -H 'Content-Type: application/json' -d '{"email":"example@example.com","password":"synthetic password"}' http://127.0.0.1:8080/v1/auth/register | python -c 'import sys,json; assert json.load(sys.stdin)["accessToken"]'
+          for attempt in {1..40}; do
+            if [ "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/v1/auth/me)" = "401" ]; then break; fi
+            sleep 2
+          done
+          curl --fail --silent --show-error -H 'Content-Type: application/json' -d '{"email":"example@example.com","password":"synthetic password"}' http://127.0.0.1:8080/v1/auth/register | python -c 'import sys,json; assert json.load(sys.stdin)["accessToken"]'
       - if: always()
         run: docker compose down --volumes

@@ -80,6 +80,27 @@ class AlbumTest {
         assertThatThrownBy(()->cipher.open(sealed,"a/b")).isInstanceOf(IllegalStateException.class);
     }
 
+    @Test void queuedUploadKeepsOneCopyAndRestrictsJobStatus() throws Exception {
+        String owner=token(), other=token(), header="Authorization";
+        var created=mvc.perform(post("/v1/albums").header(header,owner).contentType("application/json")
+            .content("{\"title\":\"Processing\"}")).andExpect(status().isCreated()).andReturn();
+        String album="/v1/albums/"+json.readTree(created.getResponse().getContentAsString()).get("id").asText();
+        var out=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(40,40,1),"png",out);
+        for(String expected:List.of("STORED","DUPLICATE")){
+            var start=mvc.perform(multipart(album+"/jobs").file("file",out.toByteArray()).header(header,owner))
+                .andExpect(status().isAccepted()).andReturn();
+            String statusUrl=album+"/jobs/"+json.readTree(start.getResponse().getContentAsString()).get("jobId").asText();
+            mvc.perform(get(statusUrl).header(header,other)).andExpect(status().isNotFound());
+            org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(8)).untilAsserted(()->
+                mvc.perform(get(statusUrl).header(header,owner)).andExpect(jsonPath("$.status").value(expected)));
+        }
+        mvc.perform(get(album+"/photos").header(header,owner)).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get(album+"/activity").header(header,other)).andExpect(status().isNotFound());
+        mvc.perform(get(album+"/activity").header(header,owner)).andExpect(jsonPath("$.active").value(false));
+        mvc.perform(delete(album).header(header,owner)).andExpect(status().isNoContent());
+    }
+
     @Test void lifecycle() throws Exception {
         String owner=token(), other=token();
         String header="Authorization";

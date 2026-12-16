@@ -19,6 +19,18 @@ class PhotoCipher {
         if (master.length != 32) throw new IllegalArgumentException("Expected 32 byte photo key");
     }
 
+    String fingerprint(String album, boolean indexed, byte[] jpeg) {
+        try {
+            Mac mac=Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(master,"HmacSHA256"));
+            byte[] key=mac.doFinal("faceaccess/dedup/v1".getBytes(StandardCharsets.UTF_8));
+            mac.init(new SecretKeySpec(key,"HmacSHA256"));
+            Arrays.fill(key,(byte)0);
+            mac.update((album+"/"+indexed+"/").getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(mac.doFinal(jpeg));
+        } catch (GeneralSecurityException e) { throw new IllegalStateException(e); }
+    }
+
     // Each envelope contains a wrapped 32-byte data key followed by the encrypted JPEG.
     // Both fields include a 12-byte nonce and 16-byte authentication tag.
     byte[] seal(byte[] photo, String context) {

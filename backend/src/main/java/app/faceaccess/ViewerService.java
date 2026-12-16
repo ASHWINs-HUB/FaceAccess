@@ -27,6 +27,7 @@ class ViewerService {
     private final Cache<String, Pending> pending = cache(60);
     private final Cache<String, Grant> sessions = cache(600);
     private final Cache<String, Boolean> replay = cache(600);
+    private final Cache<String, AtomicInteger> completions = cache(86400);
     private final Cache<String, AtomicInteger> attempts = cache(60);
 
     private static <T> Cache<String,T> cache(int seconds) {
@@ -111,6 +112,7 @@ class ViewerService {
             String token=secret();
             Instant expires=clock.instant().plusSeconds(600);
             sessions.put(token,new Grant(request.digest(),share.albumId(),Set.copyOf(allowed),expires));
+            completions.get(request.digest(), k->new AtomicInteger()).incrementAndGet();
             return new Result(token,expires,allowed.size());
         } catch(IOException error) {
             throw new ResponseStatusException(BAD_REQUEST);
@@ -131,6 +133,15 @@ class ViewerService {
         Share share=active(grant.digest());
         if(!grant.album().equals(share.albumId())) throw new ResponseStatusException(FORBIDDEN);
         return share;
+    }
+
+    record Activity(boolean active, boolean allowDownload, Instant expiresAt, int completedChecks) {}
+
+    Activity activity(String album) {
+        return shares.findByAlbumId(album).filter(s->s.expiresAt()!=null && s.expiresAt().isAfter(clock.instant()))
+            .map(s->new Activity(true,s.allowDownload(),s.expiresAt(),
+                completions.get(s.digest(),k->new AtomicInteger()).get()))
+            .orElse(new Activity(false,false,null,0));
     }
 
     void end(String token) { sessions.invalidate(token); }

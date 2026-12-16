@@ -16,7 +16,16 @@ owner=check(api.post('auth/register',json=dict(email=str(uuid.uuid4())+'@example
 h={'Authorization':'Bearer '+owner['accessToken']}
 a='albums/'+check(api.post('albums',headers=h,json={'title':'Synthetic'}),201).json()['id']
 raw=Path('ai-service/tests/two-drawings.jpg')
-photo=check(api.post(a+'/photos',headers=h,files={'file':('a.jpg',raw.read_bytes())},data={'faceConsent':'true'}),201)
+started=time.perf_counter()
+job=check(api.post(a+'/jobs',headers=h,files={'file':('a.jpg',raw.read_bytes())},data={'faceConsent':'true'}),202).json()
+for _ in range(150):
+    job=check(api.get(a+'/jobs/'+job['jobId'],headers=h),200).json()
+    if job['status'] not in ['QUEUED','PROCESSING']:
+        break
+    time.sleep(0.1)
+assert job['status']=='INDEXED'
+print('Upload through job completion ms',round((time.perf_counter()-started)*1000,1))
+pid=job['photoId']
 other=check(api.post(a+'/photos',headers=h,files={'file':('b.jpg',raw.read_bytes())}),201).json()['id']
 link=check(api.post(a+'/shares',headers=h,json={'allowDownload':download}),201).json()['link']
 c=check(api.post('viewer/challenges',json=dict(secret=link.split('#')[1],consentVersion='research-v1')),200).json()
@@ -24,14 +33,16 @@ print('Direction',c['direction'])
 im=cv2.imread(str(raw))[:,:260]
 frames=[('frames',('f.jpg',cv2.imencode('.jpg',cv2.warpAffine(im,cv2.getRotationMatrix2D((130,160),angle,1),(260,320)))[1].tobytes(),'image/jpeg')) for angle in [0,-24 if c['direction']=='left' else 18,2]]
 def submit():return api.post('viewer/verify',data=dict(challengeId=c['challengeId']),files=frames)
+started=time.perf_counter()
 session=check(submit(),200).json()
+print('Verification ms',round((time.perf_counter()-started)*1000,1))
 assert session['matchedCount']==1
 check(submit(),403)
 viewer={'X-Viewer-Token':session['token']}
 check(api.get('viewer/session',headers=viewer),200)
 check(api.get(a+'/photos',headers=viewer),401)
 photos='viewer/photos'
-pid=photo.json()['id']
+assert check(api.get(a+'/activity',headers=h),200).json()['completedChecks']==1
 assert check(api.get(photos,headers=viewer),200).json()==dict(ids=[pid],allowDownload=download)
 for kind in ['thumbnail','view','download']:
  path=photos+'/'+pid+'/'+kind
