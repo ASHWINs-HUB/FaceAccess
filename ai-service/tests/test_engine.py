@@ -125,3 +125,32 @@ def test_two_synthetic_tilt_directions(monkeypatch):
             assert len(response.json()["vectors"][0]) == 512
             body["frames"][1] = body["frames"][0]
             assert api.post("/motion", json=body).status_code == 422
+
+
+def test_pair_metrics_and_uncertainty(tmp_path):
+    from evaluate import evaluate, wilson
+    from unittest.mock import Mock
+    manifest = tmp_path / "pairs.csv"
+    manifest.write_text("a,b,label,consent\na,b,same,yes\na,b,different,yes\na,b,different,yes\n")
+    for file in ("a", "b"):
+        (tmp_path / file).write_bytes(b"fixture")
+    a, b = np.eye(512)[:2]
+    engine = Mock()
+    engine.extract.side_effect = [[a], [a], [a], [b], [a], [a]]
+    result = evaluate(engine, manifest, 0.5)
+    assert result["accuracy"] == pytest.approx(2/3)
+    assert result["FAR"] == 0.5
+    assert result["FRR"] == 0
+    assert result["wilson95"]["FRR"][1] > 0.5
+    assert wilson(0, 100)[1] == pytest.approx(0.0369935, abs=1e-6)
+
+
+def test_manifest_consent_before_image_processing(tmp_path):
+    from evaluate import evaluate
+    from unittest.mock import Mock
+    manifest = tmp_path / "pairs.csv"
+    manifest.write_text("a,b,label,consent\na,b,same,no\n")
+    engine = Mock()
+    with pytest.raises(ValueError, match="consent"):
+        evaluate(engine, manifest, 0.5)
+    engine.extract.assert_not_called()

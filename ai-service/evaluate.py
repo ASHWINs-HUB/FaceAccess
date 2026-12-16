@@ -7,7 +7,19 @@ from pathlib import Path
 from services.engine import Engine, VERSION, cosine
 
 
+def wilson(events, trials):
+    """Approximate 95% interval for independent Bernoulli trials."""
+    z = 1.959963984540054
+    rate = events / trials
+    center = rate + z*z / (2*trials)
+    margin = z * ((rate*(1-rate) + z*z / (4*trials)) / trials)**0.5
+    scale = 1 + z*z / trials
+    return [max(0.0, (center-margin)/scale), min(1.0, (center+margin)/scale)]
+
+
 def evaluate(engine, manifest, threshold):
+    if not -1 <= threshold <= 1:
+        raise ValueError("Invalid cosine threshold")
     totals = {"same": 0, "different": 0}
     errors = {"same": 0, "different": 0}
     rejected = {"same": 0, "different": 0}
@@ -27,7 +39,13 @@ def evaluate(engine, manifest, threshold):
             errors[label] += int(accepted != (label == "same"))
     if not all(totals.values()):
         raise ValueError("Need both genuine and impostor pairs")
-    return dict(version=VERSION, threshold=threshold, trials=totals, errors=errors,
+    trials = sum(totals.values())
+    correct = trials - sum(errors.values())
+    return dict(accuracy=correct/trials,
+                wilson95={"accuracy": wilson(correct, trials),
+                          "FAR": wilson(errors["different"], totals["different"]),
+                          "FRR": wilson(errors["same"], totals["same"])},
+                version=VERSION, threshold=threshold, trials=totals, errors=errors,
                 detection_rejections=rejected,
                 FAR=errors["different"]/totals["different"],
                 FRR=errors["same"]/totals["same"])

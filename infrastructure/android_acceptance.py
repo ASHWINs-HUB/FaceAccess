@@ -18,7 +18,9 @@ def screen(name):
 
 
 def find(text, tap=False, *, field=False):
-    deadline = time.monotonic() + 75
+    print("Locating", text, flush=True)
+    deadline = time.monotonic() + 60
+    scrolled = False
     while time.monotonic() < deadline:
         time.sleep(1)
         try:
@@ -33,10 +35,17 @@ def find(text, tap=False, *, field=False):
             if (field and fields.index(node) == int(text == "Password")) or any(
                 text == node.get(k, "").strip() for k in ("text", "content-desc", "hint")
             ):
+                x, y, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+                if x2 <= x or y2 <= y or (tap and node.get("enabled") == "false"):
+                    continue
                 if tap:
-                    x, y, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                     adb("shell", "input", "tap", str((x+x2)//2), str((y+y2)//2))
                 return
+        if not scrolled and text in {"Decline and exit", "Create account", "Review privacy notice"}:
+            width, height = map(int, re.findall(rb"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+            mid = str(width//2)
+            adb("shell", "input", "swipe", mid, str(height*3//4), mid, str(height//3), "400")
+            scrolled = True
     screen("failure")
     raise AssertionError("Android did not display " + text)
 
@@ -49,6 +58,7 @@ find("Open an invitation")
 screen("welcome")
 find("Open an invitation", True)
 find("Use sample code", True)
+time.sleep(0.5)
 screen("invite")
 find("Review privacy notice", True)
 find("Before your face check")
