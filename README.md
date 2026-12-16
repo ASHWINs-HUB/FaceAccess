@@ -4,7 +4,7 @@
 
 An Android-first photo-sharing app for event albums. Owners import photos and share a time-limited invitation. Guests can request a personal gallery without registering an account or enrolling a face in advance.
 
-[Android builds](https://github.com/ASHWINs-HUB/FaceAccess/actions/workflows/apk.yml) · [Test evidence](docs/progress.md) · [Architecture](docs/architecture.md) · [Postman](docs/api/FaceAccess.postman_collection.json) · [Portfolio guide](docs/portfolio.md)
+[Download APK](https://github.com/ASHWINs-HUB/FaceAccess/releases/download/v0.1.0-research/FaceAccess-research.apk) · [Android screenshots](https://github.com/ASHWINs-HUB/FaceAccess/releases/download/v0.1.0-research/Android-screenshots.zip) · [Android builds](https://github.com/ASHWINs-HUB/FaceAccess/actions/workflows/apk.yml) · [Test evidence](docs/progress.md) · [Architecture](docs/architecture.md) · [Postman](docs/api/FaceAccess.postman_collection.json) · [Portfolio guide](docs/portfolio.md)
 
 <p align="center">
   <img src="docs/screens/welcome.png" width="29%" alt="FaceAccess welcome screen in dark mode">
@@ -30,6 +30,8 @@ adb devices
 adb install -r "$HOME\Downloads\FaceAccess-research.apk"
 .\infrastructure\Start-FaceAccess.ps1 -ConnectAndroid
 ```
+
+If you downloaded the Windows source ZIP, extract it and open PowerShell inside the FaceAccess folder. Skip the git clone and Set-Location lines.
 
 3. Open FaceAccess. Choose **Create an account**, enter a fictional email and a new test password of at least 12 characters. Select **Manage albums**, name an album and choose **Create private album**. Use **Add photos → Store only**. You can copy the included drawing to the device with the following command.
 

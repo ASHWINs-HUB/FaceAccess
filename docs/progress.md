@@ -2,7 +2,7 @@
 
 ## Five levels in execution order
 
-Run against the code at [df8638d](https://github.com/ASHWINs-HUB/FaceAccess/commit/df8638d). The Android build uses [0b28a02](https://github.com/ASHWINs-HUB/FaceAccess/commit/0b28a02). Later work added tests, tooling and documentation without changing the bundled mobile source.
+Run against the code at [df8638d](https://github.com/ASHWINs-HUB/FaceAccess/commit/df8638d). All five local levels passed again after [c339c95](https://github.com/ASHWINs-HUB/FaceAccess/commit/c339c95) fixed the owner landing screen following an invitation decline. The timing table below retains the first measured run at df8638d.
 
 | Level | Result | Scope |
 |---|---|---|
@@ -10,7 +10,7 @@ Run against the code at [df8638d](https://github.com/ASHWINs-HUB/FaceAccess/comm
 | 2. Integration | 11 passed | Two real ONNX model tests with synthetic drawings and nine Spring tests against MongoDB, including AI indexing. Separately, Newman passed 14 Postman assertions. |
 | 3. End-to-end API | Two synthetic runs passed | Queued import, indexing, three frames, matched gallery, thumbnail, preview, export off and on, deletion, revocation and logout. Both requested tilt directions occurred. |
 | 4. Security and performance | Regression checks passed, moderate dependency findings remain | Anonymous and cross-owner requests, invalid files, unauthorized photo IDs, missing consent, challenge reuse, throttling, revoked credentials and timing samples. |
-| 5. Packaging and device | Local Android export passed | [APK build](https://github.com/ASHWINs-HUB/FaceAccess/actions/runs/49861684367) and [Android acceptance](https://github.com/ASHWINs-HUB/FaceAccess/actions/workflows/device.yml) run separately on GitHub. |
+| 5. Packaging and device | Android 14 emulator passed | [APK build](https://github.com/ASHWINs-HUB/FaceAccess/actions/runs/49866557269) and [Android acceptance](https://github.com/ASHWINs-HUB/FaceAccess/actions/runs/49870044001) passed. The installed APK opened the sample invitation, declined consent, registered an owner, restored the session after force-stop and created an album against Spring and MongoDB. |
 
 The production-dependency npm audit reported 21 moderate findings through css-what, glob and minimatch. It reported zero high or critical findings in that run. Keep reviewing dependency updates. Forcing incompatible major versions can break the Expo build. These checks do not establish production security.
 
