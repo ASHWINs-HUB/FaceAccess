@@ -30,7 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - run: test -d "$ANDROID_HOME/platforms" # hosted SDK
       - run: npm ci --include=dev
       - run: npx expo prebuild --platform android --no-install
       - name: Permit loopback for adb reverse
