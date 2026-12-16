@@ -17,7 +17,7 @@ def screen(name):
     (OUT / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
 
 
-def find(text, tap=False):
+def find(text, tap=False, *, field=False):
     deadline = time.monotonic() + 75
     while time.monotonic() < deadline:
         time.sleep(1)
@@ -26,8 +26,13 @@ def find(text, tap=False):
             root = ElementTree.fromstring(adb("exec-out", "cat", "/sdcard/faceaccess.xml"))
         except (subprocess.SubprocessError, ElementTree.ParseError):
             continue
+        fields = [n for n in root.iter("node") if n.get("class") == "android.widget.EditText"]
         for node in root.iter("node"):
-            if any(text in node.get(k, "") for k in ("text", "content-desc")):
+            if field and node.get("class") != "android.widget.EditText":
+                continue
+            if (field and fields.index(node) == int(text == "Password")) or any(
+                text == node.get(k, "").strip() for k in ("text", "content-desc", "hint")
+            ):
                 if tap:
                     x, y, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                     adb("shell", "input", "tap", str((x+x2)//2), str((y+y2)//2))
@@ -37,6 +42,7 @@ def find(text, tap=False):
 
 
 apk, = Path("apk").glob("*.apk")
+adb("reverse", "tcp:8080", "tcp:8080")
 adb("install", "-r", str(apk))
 adb("shell", "am", "start", "-W", "-n", "app.faceaccess.mobile/.MainActivity")
 find("Open an invitation")
@@ -52,3 +58,31 @@ find("Create an account", True)
 find("Email")
 screen("registration")
 print("Android launch, invitation, consent decline and registration navigation passed")
+
+
+def fill(label, value):
+    find(label, True, field=True)
+    time.sleep(0.6)
+    adb("shell", "input", "text", value)
+    keyboard = adb("shell", "dumpsys", "input_method")
+    if b"mInputShown=true" in keyboard or b"isInputViewShown=true" in keyboard:
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.5)
+
+
+fill("Email", "android@example.com")
+fill("Password", "SampleAndroid51234")
+find("Create account", True)
+find("Manage albums")
+screen("home")
+adb("shell", "am", "force-stop", "app.faceaccess.mobile")
+adb("shell", "am", "start", "-W", "-n", "app.faceaccess.mobile/.MainActivity")
+find("Manage albums", True)
+find("Create private album")
+screen("albums")
+fill("New album name", "Graduation")
+find("Create private album", True)
+find("Add photos")
+find("Graduation")
+screen("detail")
+print("Registration, secure session restoration and private album creation passed")

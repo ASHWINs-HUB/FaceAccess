@@ -17,7 +17,12 @@ jobs:
   emulator:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
+    services:
+      mongo:
+        image: mongo:8.0.12
+        ports:
+          - 27017:27017
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -26,6 +31,22 @@ jobs:
           path: apk
           github-token: ${{ github.token }}
           run-id: ${{ inputs.build || github.event.workflow_run.id }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Start isolated owner API
+        run: |
+          mvn -B -f backend/pom.xml -DskipTests package
+          export PHOTO_KEY_BASE64=$(openssl rand -base64 32)
+          export JWT_SECRET_BASE64=$(openssl rand -base64 32)
+          java -jar backend/target/*.jar > "$RUNNER_TEMP/api.log" 2>&1 &
+          for attempt in {1..45}; do
+            if [ "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/v1/auth/me)" = "401" ]; then exit 0; fi
+            sleep 2
+          done
+          exit 1
       - name: Allow the runner user to use KVM
         run: sudo chown "$USER" /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
