@@ -1,0 +1,32 @@
+name: Container integration
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'backend/**'
+      - 'ai-service/**'
+      - 'infrastructure/research.yml'
+      - 'docker-compose.yml'
+      - '.github/workflows/containers.yml'
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      COMPOSE_FILE: docker-compose.yml:infrastructure/research.yml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate ephemeral credentials
+        run: |
+          echo "PHOTO_KEY_BASE64=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "JWT_SECRET_BASE64=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - run: docker compose --profile research build
+      - run: docker compose up -d api
+      - name: Verify local API, database and AI runtime without pretrained weights
+        run: |
+          docker compose run --rm --no-deps --entrypoint python ai -c 'from app.main import app'
+          curl --retry 18 --retry-connrefused --retry-delay 3 --fail --silent --show-error -H 'Content-Type: application/json' -d '{"email":"example@example.com","password":"synthetic password"}' http://127.0.0.1:8080/v1/auth/register | python -c 'import sys,json; assert json.load(sys.stdin)["accessToken"]'
+      - if: always()
+        run: docker compose down --volumes

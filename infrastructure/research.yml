@@ -1,0 +1,25 @@
+services:
+  api:
+    build: ./backend
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/faceaccess
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?Set the JWT key}
+      PHOTO_KEY_BASE64: ${PHOTO_KEY_BASE64:?Set the photo key}
+      AI_TOKEN: ${AI_TOKEN:-}
+      RESEARCH_VIEWER_THRESHOLD: ${RESEARCH_VIEWER_THRESHOLD:-0}
+      BIND_ADDRESS: 0.0.0.0
+    ports:
+      - "127.0.0.1:8080:8080"
+  ai:
+    profiles: [research]
+    build: ./ai-service
+    network_mode: service:api
+    depends_on: [api]
+    volumes:
+      - ./ai-service/models:/app/models:ro
+    environment:
+      AI_TOKEN: ${AI_TOKEN:-}
+      RESEARCH_ONLY: ${RESEARCH_ONLY:-no}
