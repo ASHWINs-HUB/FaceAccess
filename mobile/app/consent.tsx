@@ -47,7 +47,7 @@ export default function Consent() {
         label="Decline and exit"
         onPress={() => {
           remember("");
-          router.replace("/");
+          router.dismissTo("/");
         }}
       />
     </Page>

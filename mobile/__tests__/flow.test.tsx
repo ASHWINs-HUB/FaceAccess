@@ -6,7 +6,7 @@ import Consent from "../app/consent";
 import Register from "../app/register";
 import Login from "../app/login";
 jest.mock("expo-router", () => ({
-  router: { push: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), dismissTo: jest.fn() },
 }));
 jest.mock(
   "react-native-safe-area-context",
@@ -29,11 +29,11 @@ test("only sample invitation continues", () => {
   fireEvent.press(button);
   expect(router.push).toHaveBeenCalledWith("/consent");
 });
-test("camera unavailable and exit enabled", () => {
+test("declining a preview dismisses the entire invitation flow", () => {
   render(<Consent />);
   expect(screen.getByText("Agree and continue")).toBeDisabled();
   fireEvent.press(screen.getByText("Decline and exit"));
-  expect(router.replace).toHaveBeenCalledWith("/");
+  expect(router.dismissTo).toHaveBeenCalledWith("/");
 });
 test("account forms cannot submit", () => {
   render(<Register />);
