@@ -6,6 +6,15 @@ export function library(token: string) {
   const headers = { Authorization: "Bearer " + token };
   const client = axios.create({ baseURL, headers, timeout: 30000 });
   return {
+    activity: async (id: string) =>
+      (
+        await client.get<{
+          active: boolean;
+          expiresAt: string;
+          allowDownload: boolean;
+          completedChecks: number;
+        }>("/" + id + "/activity")
+      ).data,
     list: async () => (await client.get<Album[]>("")).data,
     create: async (title: string) =>
       (await client.post<Album>("", { title })).data,
@@ -27,18 +36,40 @@ export function library(token: string) {
         })
       ).data.link,
     revoke: (id: string) => client.delete("/" + id + "/shares"),
-    upload: (id: string, asset: ImagePickerAsset, faceConsent = false) => {
+    upload: async (
+      id: string,
+      asset: ImagePickerAsset,
+      faceConsent = false,
+      pushToken = "",
+    ) => {
       const data = new FormData();
+      if (pushToken) data.append("pushToken", pushToken);
       data.append("faceConsent", String(faceConsent));
       data.append("file", {
         uri: asset.uri,
         name: "photo",
         type: asset.mimeType || "application/octet-stream",
       } as unknown as Blob);
-      return client.post("/" + id + "/photos", data, {
+      const path = "/" + id + "/jobs";
+      let response = await client.post(path, data, {
         headers: { "Content-Type": "multipart/form-data" },
         timeout: 90000,
       });
+      for (
+        let i = 0;
+        i < 60 && ["QUEUED", "PROCESSING"].includes(response.data.status);
+        i++
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        response = await client.get(path + "/" + response.data.jobId);
+      }
+      if (
+        !["DUPLICATE", "STORED", "NO_FACES", "INDEXED"].includes(
+          response.data.status,
+        )
+      )
+        throw new Error("Processing failed");
+      return response;
     },
   };
 }

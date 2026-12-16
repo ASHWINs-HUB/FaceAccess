@@ -19,7 +19,7 @@ test("image credentials travel only in headers", () => {
 
 test("face indexing requires explicit opt-in on each upload", async () => {
   const axios = require("axios").default;
-  const post = jest.fn().mockResolvedValue({});
+  const post = jest.fn().mockResolvedValue({ data: { status: "STORED" } });
   const mock = jest.spyOn(axios, "create").mockReturnValue({ post });
   const append = jest.spyOn(FormData.prototype, "append");
   try {

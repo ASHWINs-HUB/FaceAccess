@@ -1,3 +1,4 @@
+import { localCompletion, notificationTarget } from "../services/notifications";
 import QRCode from "react-native-qrcode-svg";
 import { useState } from "react";
 import { Alert, Pressable, Share, Switch, View } from "react-native";
@@ -45,6 +46,12 @@ function Album({
   const [failed, setFailed] = useState<Picker.ImagePickerAsset[]>([]);
   const [link, setLink] = useState("");
   const [settings, show] = useState(false);
+  const activity = useQuery({
+    queryKey: ["activity", owner, id],
+    queryFn: () => api.activity(id),
+    enabled: settings,
+    refetchInterval: settings ? 15000 : false,
+  });
   async function run(task: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -64,6 +71,8 @@ function Album({
     ]);
   }
   async function upload(assets: Picker.ImagePickerAsset[], consent = false) {
+    const target = await notificationTarget(owner).catch(() => "local");
+    let duplicates = 0;
     let indexed = 0,
       empty = 0;
     setFailed([]);
@@ -71,7 +80,13 @@ function Album({
     const errors = await uploadBatch(
       assets,
       async (a) => {
-        const response = await api.upload(id, a, consent);
+        const response = await api.upload(
+          id,
+          a,
+          consent,
+          a === assets[assets.length - 1] && target !== "local" ? target : "",
+        );
+        if (response.data.status === "DUPLICATE") duplicates++;
         if (response.data.status === "INDEXED") indexed++;
         if (response.data.status === "NO_FACES") empty++;
       },
@@ -80,14 +95,18 @@ function Album({
     setFailed(errors);
     setMessage(
       assets.length -
-        errors.length +
+        errors.length -
+        duplicates +
         " stored · " +
+        duplicates +
+        " duplicates · " +
         errors.length +
         " failed" +
         (consent
           ? " · " + indexed + " indexed · " + empty + " without detected faces"
           : ""),
     );
+    if (target === "local") await localCompletion().catch(() => {});
     await photos.refetch();
   }
   function review(assets: Picker.ImagePickerAsset[]) {
@@ -209,6 +228,21 @@ function Album({
             }
           />
           <Copy title>Invitation</Copy>
+          {activity.data && (
+            <Copy>
+              {activity.data.active
+                ? "Active until " +
+                  new Date(activity.data.expiresAt).toLocaleString() +
+                  " · " +
+                  (activity.data.allowDownload
+                    ? "Export allowed"
+                    : "View only") +
+                  " · " +
+                  activity.data.completedChecks +
+                  " completed checks"
+                : "No active invitation"}
+            </Copy>
+          )}
           <Copy>
             Research only. Links expire after 24 hours. Generating a link
             revokes the previous link and sessions.
@@ -220,9 +254,9 @@ function Album({
               justifyContent: "space-between",
             }}
           >
-            <Copy>Allow downloads</Copy>
+            <Copy>Allow exports on next link</Copy>
             <Switch
-              accessibilityLabel="Allow downloads"
+              accessibilityLabel="Allow exports on next link"
               value={exportsAllowed}
               onValueChange={(v) => {
                 allow(v);
@@ -239,6 +273,7 @@ function Album({
                     run(async () => {
                       const link = await api.invite(id, exportsAllowed);
                       setLink(link);
+                      activity.refetch();
                       setMessage("Invitation created.");
                     })
             }
@@ -274,6 +309,7 @@ function Album({
                 : () =>
                     run(async () => {
                       await api.revoke(id);
+                      activity.refetch();
                       setLink("");
                       setMessage("Invitation revoked.");
                     })
