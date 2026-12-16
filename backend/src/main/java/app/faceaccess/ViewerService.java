@@ -59,7 +59,7 @@ class ViewerService {
     }
 
     private Share active(String digest) {
-        return shares.findByDigest(digest).orElseThrow(()->new ResponseStatusException(FORBIDDEN));
+        return shares.findByDigest(digest).filter(s->s.expiresAt()!=null && s.expiresAt().isAfter(clock.instant())).orElseThrow(()->new ResponseStatusException(FORBIDDEN));
     }
 
     private void limit(String key) {
@@ -125,6 +125,12 @@ class ViewerService {
         if(grant==null || !grant.expiresAt().isAfter(clock.instant())) throw new ResponseStatusException(FORBIDDEN);
         active(grant.digest());
         return grant;
+    }
+
+    Share policy(Grant grant) {
+        Share share=active(grant.digest());
+        if(!grant.album().equals(share.albumId())) throw new ResponseStatusException(FORBIDDEN);
+        return share;
     }
 
     void end(String token) { sessions.invalidate(token); }

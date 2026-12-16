@@ -20,7 +20,7 @@ class ViewerTest {
 
     @BeforeEach void setup(){
         when(clock.instant()).thenReturn(now);
-        when(shares.findByDigest(anyString())).thenReturn(Optional.of(new Share("s","a","d",false)));
+        when(shares.findByDigest(anyString())).thenReturn(Optional.of(new Share("s","a","d",false,now.plusSeconds(86400))));
         when(ai.motion(any(),anyString(),anyDouble())).thenReturn(new float[512]);
     }
 

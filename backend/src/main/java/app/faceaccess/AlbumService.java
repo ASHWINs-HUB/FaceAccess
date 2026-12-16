@@ -92,6 +92,10 @@ class AlbumService {
 
     byte[] read(String user,String album,String photo) {
         owned(user,album);
+        return decrypt(album,photo);
+    }
+
+    byte[] decrypt(String album,String photo) {
         var file=files.findOne(item(album,photo));
         if(file==null) throw new ResponseStatusException(NOT_FOUND);
         try(var stream=files.getResource(file).getInputStream()) {
@@ -113,7 +117,7 @@ class AlbumService {
         try {
             String digest=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token));
             String id=shares.findByAlbumId(album).map(Share::id).orElse(null);
-            shares.save(new Share(id,album,digest,download));
+            shares.save(new Share(id,album,digest,download,java.time.Instant.now().plusSeconds(86400)));
             return "faceaccess://invite#"+Base64.getUrlEncoder().withoutPadding().encodeToString(token);
         } catch(NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }

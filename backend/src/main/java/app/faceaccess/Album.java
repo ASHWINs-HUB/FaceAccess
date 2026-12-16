@@ -18,7 +18,8 @@ interface Albums extends MongoRepository<Album,String> {
 
 @Document("shares")
 record Share(@Id String id, @Indexed(unique=true) String albumId,
-             @Indexed(unique=true) String digest, boolean allowDownload) {}
+             @Indexed(unique=true) String digest, boolean allowDownload,
+             @Indexed(expireAfter="0s") Instant expiresAt) {}
 
 interface Shares extends MongoRepository<Share,String> {
     Optional<Share> findByDigest(String digest);
