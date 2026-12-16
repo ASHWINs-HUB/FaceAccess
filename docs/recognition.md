@@ -8,7 +8,7 @@ Spring checks album ownership and normalizes the photo before inference. POST /e
 
 MongoDB faces records use photo ID as the unique _id, indexed albumId, version, consentConfirmedAt and ciphertext. The ciphertext includes a wrapped data key and encrypted big-endian float32 rows. AES-GCM binds the version, album and photo IDs. Removing the photo or album deletes associated records. Use separate backup erasure and failure recovery procedures before production.
 
-POST /match compares a probe with a single photo's rows using cosine similarity. For unit vectors this is their dot product. A higher score means more similar. It is not a probability. Spring receives scores internally. No guest route, automatic acceptance threshold, live capture or spoof detection is enabled. The internal service uses a long random bearer token and only listens on loopback. Do not publish port 8091. Separate-host deployment needs mTLS, resource limits and a secrets manager.
+POST /match compares a probe with a single photo's rows using cosine similarity. For unit vectors this is their dot product. A higher score means more similar. It is not a probability. Spring receives scores internally. See [viewer verification](verification.md) for the optional, uncalibrated research motion check. The internal service uses a long random bearer token and only listens on loopback. Do not publish port 8091. Separate-host deployment needs mTLS, resource limits and a secrets manager.
 
 ## Model rights and reproducibility
 

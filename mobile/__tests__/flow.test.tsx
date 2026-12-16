@@ -23,7 +23,7 @@ test("only sample invitation continues", () => {
   render(<Invite />);
   const button = screen.getByRole("button", { name: "Review privacy notice" });
   expect(button).toBeDisabled();
-  fireEvent.changeText(screen.getByLabelText("Sample invitation"), "junk");
+  fireEvent.changeText(screen.getByLabelText("Invitation link"), "junk");
   expect(button).toBeDisabled();
   fireEvent.press(screen.getByText("Use sample code"));
   fireEvent.press(button);

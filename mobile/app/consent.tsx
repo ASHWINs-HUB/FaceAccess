@@ -1,30 +1,54 @@
 import { router } from "expo-router";
+import { useEffect, useState } from "react";
 import { Page, Action, Copy } from "../components/ui";
+import { configured } from "../services/session";
+import { pending, remember, approve } from "../services/viewer";
 export default function Consent() {
+  const [token] = useState(pending);
+  useEffect(() => () => remember(""), []);
+  const enabled = !!token && configured;
   return (
     <Page back>
       <Copy title>Before your face check</Copy>
       <Copy>
-        With your permission, FaceAccess will compare a short live camera
-        sequence with faces in this album only.
+        Research prototype for consenting adults. Three front-camera pictures
+        will be sent to the server to check movement and compare your face only
+        with this album.
       </Copy>
       <Copy>
-        Camera frames and your face measurements will be discarded after the
-        check. Your photo access will expire after 10 minutes or when you end
-        the session.
+        Temporary camera files are removed after the attempt. The server
+        processes frames and face measurements in memory. It keeps short-lived
+        fingerprints of frames to detect repeated submissions.
       </Copy>
       <Copy>
-        Matching can miss you or mistake you for someone else. Group photos may
-        include other people. You can decline and ask the album owner for help.
+        Matching can miss you or mistake you for someone else. Motion checks can
+        be fooled. This version reports a match count only. Sessions expire
+        after ten minutes.
       </Copy>
-      <Copy>
-        Preview only. No camera access or consent collection is active.
-      </Copy>
-      <Action label="Agree and continue" />
+      <Copy>You can decline and contact the owner instead.</Copy>
+      {!enabled && (
+        <Copy>
+          Preview only. A configured native app and an invitation are required.
+        </Copy>
+      )}
+      <Action
+        label="Agree and continue"
+        onPress={
+          enabled
+            ? () => {
+                approve(token);
+                router.push("/scanner");
+              }
+            : undefined
+        }
+      />
       <Action
         secondary
         label="Decline and exit"
-        onPress={() => router.replace("/")}
+        onPress={() => {
+          remember("");
+          router.replace("/");
+        }}
       />
     </Page>
   );

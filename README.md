@@ -18,9 +18,10 @@ npx expo export --platform android
 
 For a native debug build install JDK 17 for Android Gradle, configure ANDROID_HOME and run `npx expo run:android`. The backend uses Java 21 separately. The export command bundles JavaScript and assets only. For a quick preview use `npx expo start --web`.
 
-Choose **Open an invitation → Use sample code → Review privacy notice → Decline and exit**. For registration and sign-in, follow the [Windows authentication guide](docs/auth.md). Camera capture remains disabled.
+Choose **Open an invitation → Use sample code → Review privacy notice → Decline and exit**. For registration and sign-in, follow the [Windows authentication guide](docs/auth.md). The sample flow never activates the camera.
 
 ## Project map
+- [Research viewer verification and limitations](docs/verification.md)
 
 - [Optional face indexing and research model terms](docs/recognition.md)
 

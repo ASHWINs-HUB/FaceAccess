@@ -53,6 +53,7 @@ export default function Layout() {
         </Stack.Protected>
         <Stack.Screen name="invite" />
         <Stack.Screen name="consent" />
+        <Stack.Screen name="scanner" />
       </Stack>
     </QueryClientProvider>
   );

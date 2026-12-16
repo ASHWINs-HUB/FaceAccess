@@ -16,7 +16,7 @@ Send a valid owner bearer on every request. Inaccessible albums and missing imag
 | POST /{id}/shares | Body {"allowDownload":false}. Returns a one-time display link and replaces the previous secret |
 | DELETE /{id}/shares | Revoke the current invitation |
 
-Guests cannot redeem invitations yet. The download flag records future policy. Never distribute test links as working access. A 256-bit random secret travels in the custom scheme fragment. Only its SHA-256 digest persists. Require verified HTTPS app links and a live challenge before enabling guest access.
+Research viewers can request a match count when explicitly enabled. The download flag records future policy. Never distribute test links as working access. A 256-bit random secret travels in the custom scheme fragment. Only its SHA-256 digest persists. Require verified HTTPS app links and a live challenge before enabling guest access.
 
 ## Storage and limits
 

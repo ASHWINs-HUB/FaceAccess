@@ -208,8 +208,8 @@ function Album({
           />
           <Copy title>Invitation</Copy>
           <Copy>
-            Test links only. Guests cannot view photos yet. A new invitation
-            replaces the previous one.
+            Research links allow a face check only. Guests cannot view photos
+            yet. A new invitation replaces the previous one.
           </Copy>
           <View
             style={{
