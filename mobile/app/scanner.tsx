@@ -1,3 +1,4 @@
+import Gallery from "../features/Gallery";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { File } from "expo-file-system";
 import { AppState, View, Alert } from "react-native";
@@ -157,17 +158,7 @@ export default function Scanner() {
       cleanup();
     }
   }
-  if (result)
-    return (
-      <Page>
-        <Copy title>Check complete</Copy>
-        <Copy>
-          {result.matchedCount} potential photo matches. Research results only.
-          No photos are available in this build.
-        </Copy>
-        <Action label="End session" onPress={exit} />
-      </Page>
-    );
+  if (result) return <Gallery token={result.token} exit={exit} />;
   const instruction =
     step === 1
       ? "Tilt your head toward your " + challenge?.direction + " shoulder"

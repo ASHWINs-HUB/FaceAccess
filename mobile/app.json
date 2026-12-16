@@ -2,6 +2,7 @@
   "expo": {
     "name": "FaceAccess",
     "slug": "faceaccess",
+    "icon": "./assets/mark.png",
     "scheme": "faceaccess",
     "userInterfaceStyle": "automatic",
     "android": {

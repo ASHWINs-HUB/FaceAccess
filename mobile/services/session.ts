@@ -8,7 +8,8 @@ export const configured =
   Platform.OS !== "web" &&
   !!baseURL &&
   (/^https:\/\//.test(baseURL) ||
-    (__DEV__ && /^http:\/\/127\.0\.0\.1:8080\/v1$/.test(baseURL)));
+    ((__DEV__ || process.env.EXPO_PUBLIC_LOCAL_PREVIEW === "yes") &&
+      /^http:\/\/127\.0\.0\.1:8080\/v1$/.test(baseURL)));
 const api = axios.create({ baseURL, timeout: 10000 });
 const key = "faceaccess.owner";
 type Session = { ownerId: string; accessToken: string; expiresAt: string };

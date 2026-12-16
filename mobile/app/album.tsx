@@ -1,3 +1,4 @@
+import QRCode from "react-native-qrcode-svg";
 import { useState } from "react";
 import { Alert, Pressable, Share, Switch, View } from "react-native";
 import { Image } from "expo-image";
@@ -42,6 +43,7 @@ function Album({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState<Picker.ImagePickerAsset[]>([]);
+  const [link, setLink] = useState("");
   const [settings, show] = useState(false);
   async function run(task: () => Promise<void>) {
     if (busy) return;
@@ -208,8 +210,8 @@ function Album({
           />
           <Copy title>Invitation</Copy>
           <Copy>
-            Research links allow a face check only. Guests cannot view photos
-            yet. A new invitation replaces the previous one.
+            Research only. Links expire after 24 hours. Generating a link
+            revokes the previous link and sessions.
           </Copy>
           <View
             style={{
@@ -218,26 +220,51 @@ function Album({
               justifyContent: "space-between",
             }}
           >
-            <Copy>Allow future downloads</Copy>
+            <Copy>Allow downloads</Copy>
             <Switch
-              accessibilityLabel="Allow future downloads"
+              accessibilityLabel="Allow downloads"
               value={exportsAllowed}
-              onValueChange={allow}
+              onValueChange={(v) => {
+                allow(v);
+                setLink("");
+              }}
             />
           </View>
           <Action
-            label="Generate and share test link"
+            label="Generate link and QR code"
             onPress={
               busy
                 ? undefined
                 : () =>
                     run(async () => {
                       const link = await api.invite(id, exportsAllowed);
-                      setMessage("New test invitation created.");
-                      await Share.share({ message: link });
+                      setLink(link);
+                      setMessage("Invitation created.");
                     })
             }
           />
+          {!!link && (
+            <>
+              <View
+                style={{
+                  alignSelf: "center",
+                  backgroundColor: "white",
+                  padding: 18,
+                  borderRadius: 16,
+                }}
+              >
+                <QRCode value={link} size={192} />
+              </View>
+              <Action
+                label="Share invitation"
+                onPress={() =>
+                  run(async () => {
+                    await Share.share({ message: link });
+                  })
+                }
+              />
+            </>
+          )}
           <Action
             secondary
             label="Revoke invitation"
@@ -247,6 +274,7 @@ function Album({
                 : () =>
                     run(async () => {
                       await api.revoke(id);
+                      setLink("");
                       setMessage("Invitation revoked.");
                     })
             }

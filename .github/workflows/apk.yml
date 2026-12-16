@@ -1,0 +1,51 @@
+name: Android research APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/apk.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      EXPO_PUBLIC_API_URL: http://127.0.0.1:8080/v1
+      EXPO_PUBLIC_LOCAL_PREVIEW: 'yes'
+      NODE_ENV: production
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: npm ci --include=dev
+      - run: npx expo prebuild --platform android --no-install
+      - name: Permit loopback for adb reverse
+        run: |
+          mkdir -p android/app/src/main/res/xml
+          echo '<network-security-config><base-config cleartextTrafficPermitted="false"/><domain-config cleartextTrafficPermitted="true"><domain>127.0.0.1</domain></domain-config></network-security-config>' > android/app/src/main/res/xml/research_network.xml
+          sed -i 's@<application @<application android:networkSecurityConfig="\@xml/research_network" @' android/app/src/main/AndroidManifest.xml
+          grep -q research_network android/app/src/main/AndroidManifest.xml
+      - name: Bundle app for phones and emulators with the Expo preview signing key
+        run: |
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon --max-workers=2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FaceAccess-research
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14

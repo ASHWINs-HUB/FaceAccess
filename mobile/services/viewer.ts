@@ -61,3 +61,28 @@ export function end(token: string) {
     headers: { "X-Viewer-Token": token },
   });
 }
+
+export type GalleryData = { ids: string[]; allowDownload: boolean };
+export async function gallery(token: string, signal?: AbortSignal) {
+  return (
+    await api.get<GalleryData>("/viewer/photos", {
+      headers: { "X-Viewer-Token": token },
+      signal,
+    })
+  ).data;
+}
+export function photoSource(
+  token: string,
+  id: string,
+  mode: "thumbnail" | "view" | "download",
+) {
+  return {
+    uri:
+      process.env.EXPO_PUBLIC_API_URL +
+      "/viewer/photos/" +
+      encodeURIComponent(id) +
+      "/" +
+      mode,
+    headers: { "X-Viewer-Token": token },
+  };
+}

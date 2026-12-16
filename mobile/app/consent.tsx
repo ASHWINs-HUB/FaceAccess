@@ -22,7 +22,7 @@ export default function Consent() {
       </Copy>
       <Copy>
         Matching can miss you or mistake you for someone else. Motion checks can
-        be fooled. This version reports a match count only. Sessions expire
+        be fooled. Matching group photos may show other people. Sessions expire
         after ten minutes.
       </Copy>
       <Copy>You can decline and contact the owner instead.</Copy>
