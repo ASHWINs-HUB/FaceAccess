@@ -36,6 +36,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Record the APK tested
+        run: sha256sum apk/*.apk
       - name: Start isolated owner API
         run: |
           mvn -B -f backend/pom.xml -DskipTests package

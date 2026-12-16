@@ -35,6 +35,14 @@ def find(text, tap=False, *, field=False):
         if labels != last:
             print("Visible controls", str(labels)[:900], flush=True)
             last = labels
+        # Android may overlay the freshly booted test device with a launcher ANR.
+        # Only dismiss that specific system overlay. Fail on any FaceAccess ANR.
+        if any(label == "Pixel Launcher isn't responding" for _, label in labels):
+            wait = next((node for node in root.iter("node") if node.get("text") == "Wait"), None)
+            if wait is not None:
+                x, y, x2, y2 = map(int, re.findall(r"\d+", wait.get("bounds")))
+                adb("shell", "input", "tap", str((x+x2)//2), str((y+y2)//2))
+                continue
         fields = [n for n in root.iter("node") if n.get("class") == "android.widget.EditText"]
         for node in root.iter("node"):
             if field and node.get("class") != "android.widget.EditText":
@@ -60,6 +68,7 @@ def find(text, tap=False, *, field=False):
 
 
 apk, = Path("apk").glob("*.apk")
+time.sleep(12)
 adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
 adb("shell", "wm", "dismiss-keyguard")
 adb("reverse", "tcp:8080", "tcp:8080")
