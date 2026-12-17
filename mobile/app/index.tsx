@@ -1,3 +1,4 @@
+import { ownerPreview } from "../services/session";
 import {
   Image,
   Text,
@@ -33,16 +34,19 @@ export default function Welcome() {
           <Text style={{ color: p.accent }}>Your Privacy.</Text>
         </Copy>
         <Copy>
-          Find your photos in a shared album with a live face check. No guest
-          account needed.
+          {ownerPreview
+            ? "Private albums for one test account. Use synthetic photos only. Face matching is off."
+            : "Find your photos in a shared album with a live face check. No guest account needed."}
         </Copy>
       </View>
+      {!ownerPreview && (
+        <Action
+          label="Open an invitation"
+          onPress={() => router.push("/invite")}
+        />
+      )}
       <Action
-        label="Open an invitation"
-        onPress={() => router.push("/invite")}
-      />
-      <Action
-        secondary
+        secondary={!ownerPreview}
         label="Create an account"
         onPress={() => router.push("/register")}
       />

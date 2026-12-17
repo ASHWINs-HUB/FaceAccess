@@ -16,6 +16,7 @@ jobs:
     env:
       EXPO_PUBLIC_API_URL: ${{ inputs.api }}
       NODE_ENV: production
+      EXPO_PUBLIC_OWNER_PREVIEW: 'yes'
     defaults:
       run:
         working-directory: mobile

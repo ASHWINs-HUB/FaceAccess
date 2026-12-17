@@ -3,6 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { useSyncExternalStore } from "react";
 
+export const ownerPreview = process.env.EXPO_PUBLIC_OWNER_PREVIEW === "yes";
 const baseURL = process.env.EXPO_PUBLIC_API_URL;
 export const configured =
   Platform.OS !== "web" &&
@@ -10,7 +11,7 @@ export const configured =
   (/^https:\/\//.test(baseURL) ||
     ((__DEV__ || process.env.EXPO_PUBLIC_LOCAL_PREVIEW === "yes") &&
       /^http:\/\/127\.0\.0\.1:8080\/v1$/.test(baseURL)));
-const api = axios.create({ baseURL, timeout: 10000 });
+const api = axios.create({ baseURL, timeout: ownerPreview ? 120000 : 10000 });
 const key = "faceaccess.owner";
 type Session = { ownerId: string; accessToken: string; expiresAt: string };
 let current: Session | null = null;

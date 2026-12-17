@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Page, Copy, Action, Field } from "../components/ui";
 import { library, uploadBatch } from "../services/albums";
-import { useSession } from "../services/session";
+import { ownerPreview, useSession } from "../services/session";
 export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const session = useSession();
@@ -110,6 +110,17 @@ function Album({
     await photos.refetch();
   }
   function review(assets: Picker.ImagePickerAsset[]) {
+    if (ownerPreview) {
+      Alert.alert(
+        "Store encrypted photos?",
+        "Only upload synthetic test images. No faces will be analyzed.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Store only", onPress: () => run(() => upload(assets)) },
+        ],
+      );
+      return;
+    }
     Alert.alert(
       "How should we store these photos?",
       "Storage alone does not analyze faces. Research indexing creates encrypted face measurements for matching until the photo is deleted. Choose it only for synthetic images or if everyone pictured agreed to biometric processing.",
@@ -227,94 +238,98 @@ function Album({
                 : undefined
             }
           />
-          <Copy title>Invitation</Copy>
-          {activity.data && (
-            <Copy>
-              {activity.data.active
-                ? "Active until " +
-                  new Date(activity.data.expiresAt).toLocaleString() +
-                  " · " +
-                  (activity.data.allowDownload
-                    ? "Export allowed"
-                    : "View only") +
-                  " · " +
-                  activity.data.completedChecks +
-                  " completed checks"
-                : "No active invitation"}
-            </Copy>
-          )}
-          <Copy>
-            Research only. Links expire after 24 hours. Generating a link
-            revokes the previous link and sessions.
-          </Copy>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <Copy>Allow exports on next link</Copy>
-            <Switch
-              accessibilityLabel="Allow exports on next link"
-              value={exportsAllowed}
-              onValueChange={(v) => {
-                allow(v);
-                setLink("");
-              }}
-            />
-          </View>
-          <Action
-            label="Generate link and QR code"
-            onPress={
-              busy
-                ? undefined
-                : () =>
-                    run(async () => {
-                      const link = await api.invite(id, exportsAllowed);
-                      setLink(link);
-                      activity.refetch();
-                      setMessage("Invitation created.");
-                    })
-            }
-          />
-          {!!link && (
+          {!ownerPreview && (
             <>
+              <Copy title>Invitation</Copy>
+              {activity.data && (
+                <Copy>
+                  {activity.data.active
+                    ? "Active until " +
+                      new Date(activity.data.expiresAt).toLocaleString() +
+                      " · " +
+                      (activity.data.allowDownload
+                        ? "Export allowed"
+                        : "View only") +
+                      " · " +
+                      activity.data.completedChecks +
+                      " completed checks"
+                    : "No active invitation"}
+                </Copy>
+              )}
+              <Copy>
+                Research only. Links expire after 24 hours. Generating a link
+                revokes the previous link and sessions.
+              </Copy>
               <View
                 style={{
-                  alignSelf: "center",
-                  backgroundColor: "white",
-                  padding: 18,
-                  borderRadius: 16,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
                 }}
               >
-                <QRCode value={link} size={192} />
+                <Copy>Allow exports on next link</Copy>
+                <Switch
+                  accessibilityLabel="Allow exports on next link"
+                  value={exportsAllowed}
+                  onValueChange={(v) => {
+                    allow(v);
+                    setLink("");
+                  }}
+                />
               </View>
               <Action
-                label="Share invitation"
-                onPress={() =>
-                  run(async () => {
-                    await Share.share({ message: link });
-                  })
+                label="Generate link and QR code"
+                onPress={
+                  busy
+                    ? undefined
+                    : () =>
+                        run(async () => {
+                          const link = await api.invite(id, exportsAllowed);
+                          setLink(link);
+                          activity.refetch();
+                          setMessage("Invitation created.");
+                        })
+                }
+              />
+              {!!link && (
+                <>
+                  <View
+                    style={{
+                      alignSelf: "center",
+                      backgroundColor: "white",
+                      padding: 18,
+                      borderRadius: 16,
+                    }}
+                  >
+                    <QRCode value={link} size={192} />
+                  </View>
+                  <Action
+                    label="Share invitation"
+                    onPress={() =>
+                      run(async () => {
+                        await Share.share({ message: link });
+                      })
+                    }
+                  />
+                </>
+              )}
+              <Action
+                secondary
+                label="Revoke invitation"
+                onPress={
+                  busy
+                    ? undefined
+                    : () =>
+                        run(async () => {
+                          await api.revoke(id);
+                          activity.refetch();
+                          setLink("");
+                          setMessage("Invitation revoked.");
+                        })
                 }
               />
             </>
           )}
-          <Action
-            secondary
-            label="Revoke invitation"
-            onPress={
-              busy
-                ? undefined
-                : () =>
-                    run(async () => {
-                      await api.revoke(id);
-                      activity.refetch();
-                      setLink("");
-                      setMessage("Invitation revoked.");
-                    })
-            }
-          />
           <Action
             secondary
             label="Delete album"

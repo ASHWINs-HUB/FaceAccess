@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import axios from "axios";
-import { configured, authenticate } from "../services/session";
+import { configured, authenticate, ownerPreview } from "../services/session";
 import { Page, Action, Copy, Field } from "../components/ui";
 export default function Account({ create = false }: { create?: boolean }) {
   const [email, setEmail] = useState("");
@@ -45,6 +45,13 @@ export default function Account({ create = false }: { create?: boolean }) {
           ? "Use your email and a password of 12 to 128 characters."
           : "Owner sign-in requires the native app and a configured API."}
       </Copy>
+      {ownerPreview && (
+        <Copy>
+          {busy
+            ? "Connecting to the server. This can take up to two minutes after inactivity."
+            : "Use the test email assigned to this deployment."}
+        </Copy>
+      )}
       <Field
         label="Email"
         keyboardType="email-address"
