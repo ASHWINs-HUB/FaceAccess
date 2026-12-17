@@ -1,7 +1,6 @@
 package app.faceaccess;
 
 import java.time.Instant;
-import java.util.Base64;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -25,7 +24,7 @@ class Security {
     }
 
     @Bean SecretKey signingKey(@Value("${JWT_SECRET_BASE64}") String secret) {
-        byte[] bytes = Base64.getDecoder().decode(secret);
+        byte[] bytes = KeyMaterial.decode(secret);
         if (bytes.length < 32) throw new IllegalArgumentException("Require at least 32 random bytes");
         return new SecretKeySpec(bytes, "HmacSHA256");
     }

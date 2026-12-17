@@ -15,7 +15,7 @@ class PhotoCipher {
     private final byte[] master;
 
     PhotoCipher(@Value("${PHOTO_KEY_BASE64}") String secret) {
-        master = Base64.getDecoder().decode(secret);
+        master = KeyMaterial.decode(secret);
         if (master.length != 32) throw new IllegalArgumentException("Expected 32 byte photo key");
     }
 

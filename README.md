@@ -77,3 +77,5 @@ Spring Boot is the only mobile API. It checks the current invitation before serv
 See [Windows source setup](docs/auth.md), [OpenAPI](docs/api/openapi.json), [five testing levels](docs/progress.md) and [GitHub Actions](https://github.com/ASHWINs-HUB/FaceAccess/actions). Use Node 24 with npm ci. The checked-in install script adapts three dependency APIs used by Expo SDK 54. Review it when upgrading Expo.
 
 Before using participant data, address presentation attacks, consent and deletion procedures, measured error rates, model rights, production signing, HTTPS, managed keys and device testing. The [architecture notes](docs/architecture.md) explain the single-instance limits.
+
+For a separate HTTPS build, see the [online preview setup](docs/online.md).

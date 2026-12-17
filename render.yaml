@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: faceaccess-owner-api
+    runtime: docker
+    plan: free
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    autoDeployTrigger: "off"
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: hosted
+      - key: HOSTED_MONGO_URI
+        sync: false
+      - key: HOSTED_OWNER_EMAIL
+        sync: false
+      - key: HOSTED_SIGNING_SEED
+        generateValue: true
+      - key: HOSTED_PHOTO_SEED
+        generateValue: true
+      - key: JAVA_TOOL_OPTIONS
+        value: -Xmx256m -XX:ActiveProcessorCount=2

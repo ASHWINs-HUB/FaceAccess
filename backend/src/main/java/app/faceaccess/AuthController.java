@@ -19,6 +19,8 @@ import static org.springframework.http.HttpStatus.*;
 @RestController
 @RequestMapping("/v1/auth")
 class AuthController {
+    @org.springframework.beans.factory.annotation.Value("${registration.email:*}")
+    private String registrationEmail;
     private final AuthService auth;
     private final Revocations revoked;
     private final Cache<String, AtomicInteger> attempts = Caffeine.newBuilder()
@@ -45,6 +47,8 @@ class AuthController {
     @ResponseStatus(CREATED)
     AuthService.Session register(@Valid @RequestBody Credentials body, HttpServletRequest request) {
         limit(request);
+        if (!"*".equals(registrationEmail) && !body.email().equalsIgnoreCase(registrationEmail.trim()))
+            throw new ResponseStatusException(FORBIDDEN);
         return auth.register(body.email(), body.password());
     }
 
