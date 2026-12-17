@@ -1,0 +1,81 @@
+name: Verify and release online Android preview
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: FaceAccess-online
+          path: apk
+          github-token: ${{ github.token }}
+          run-id: 49996334855
+      - name: Validate source, API URL and APK signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source=f97e328a51ae6df529cd9f81d1a6fd3c2481c2f2
+          test "$(gh run view 49996334855 --json headSha,conclusion --jq '[.headSha,.conclusion]|join("/")')" = "$source/success"
+          git diff --exit-code "$source" HEAD -- mobile .github/workflows/online.yml
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --verbose apk/*.apk
+          unzip -p apk/*.apk assets/index.android.bundle > "$RUNNER_TEMP/bundle"
+          grep -aFq 'https://faceaccess-owner-api.onrender.com/v1' "$RUNNER_TEMP/bundle"
+          sha256sum apk/*.apk
+          test "$(curl -sS -o /dev/null -w "%{http_code}" --max-time 140 https://faceaccess-owner-api.onrender.com/v1/auth/me)" = 401
+          sudo chown "$USER" /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: FACEACCESS_ONLINE=yes python3 infrastructure/android_acceptance.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: online-evidence
+          path: android-evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-apk
+          path: apk/*.apk
+  release:
+    needs: acceptance
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-apk
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: online-evidence
+          path: screens
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv apk/*.apk FaceAccess-Online.apk
+          zip -j Android-online-screens.zip screens/{welcome,registration,login}.png
+          sha256sum FaceAccess-Online.apk Android-online-screens.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cat > notes.md <<END
+          Android owner preview for arm64-v8a and x86_64. Install FaceAccess-Online.apk and use the privately assigned registration email. This build uses HTTPS without USB or a laptop. Allow up to two minutes after server inactivity.
+
+          Use synthetic test photos only. The online preview is limited to one test account. Face matching and guest access are disabled. Development signing key. [Android acceptance](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+          END
+          gh release create v0.2.0-online --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'FaceAccess Online · Android owner preview' --notes-file notes.md FaceAccess-Online.apk Android-online-screens.zip SHA256SUMS.txt

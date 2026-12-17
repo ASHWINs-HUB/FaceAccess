@@ -1,4 +1,5 @@
 """Exercise an isolated Android test emulator without participant data."""
+import os
 import re
 import subprocess
 import time
@@ -19,7 +20,7 @@ def screen(name):
 
 def find(text, tap=False, *, field=False):
     print("Locating", text, flush=True)
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + (150 if text == "Check your email and password." else 60)
     scrolled = False
     last = None
     while time.monotonic() < deadline:
@@ -67,10 +68,40 @@ def find(text, tap=False, *, field=False):
     raise AssertionError("Android did not display " + text)
 
 
+def fill(label, value):
+    find(label, True, field=True)
+    time.sleep(0.6)
+    adb("shell", "input", "text", value)
+    keyboard = adb("shell", "dumpsys", "input_method")
+    if b"mInputShown=true" in keyboard or b"isInputViewShown=true" in keyboard:
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.5)
+
+
 apk, = Path("apk").glob("*.apk")
 time.sleep(12)
 adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
 adb("shell", "wm", "dismiss-keyguard")
+if os.getenv("FACEACCESS_ONLINE") == "yes":
+    # Use the public HTTPS connection without a local server or USB tunnel.
+    adb("install", "-r", str(apk))
+    adb("shell", "am", "start", "-W", "-n",
+        "app.faceaccess.mobile.online/app.faceaccess.mobile.MainActivity")
+    find("Private albums for one test account")
+    screen("welcome")
+    find("Create an account", True)
+    find("Use the test email assigned")
+    screen("registration")
+    find("Go to sign in", True)
+    find("Welcome back")
+    screen("login")
+    fill("Email", "synthetic-preview@example.com")
+    fill("Password", "InvalidTestPassword123")
+    find("Sign in", True)
+    find("Check your email and password.")
+    print("HTTPS sign-in correctly refused an unknown account on Android")
+    raise SystemExit(0)
+
 adb("reverse", "tcp:8080", "tcp:8080")
 adb("install", "-r", str(apk))
 print(adb("shell", "am", "start", "-W", "-n", "app.faceaccess.mobile/.MainActivity"))
@@ -88,16 +119,6 @@ find("Create an account", True)
 find("Email")
 screen("registration")
 print("Android launch, invitation, consent decline and registration navigation passed")
-
-
-def fill(label, value):
-    find(label, True, field=True)
-    time.sleep(0.6)
-    adb("shell", "input", "text", value)
-    keyboard = adb("shell", "dumpsys", "input_method")
-    if b"mInputShown=true" in keyboard or b"isInputViewShown=true" in keyboard:
-        adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    time.sleep(0.5)
 
 
 fill("Email", "android@example.com")
