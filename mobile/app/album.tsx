@@ -33,7 +33,6 @@ function Album({
 }) {
   const api = library(token);
   const camera = useRef<CameraView>(null);
-          key={String(front)}
   const [permission, request] = useCameraPermissions();
   const [shooting, shoot] = useState(false);
   const [ready, setReady] = useState(false);
