@@ -44,6 +44,7 @@ class Processing {
                 @RequestParam(defaultValue="false") boolean faceConsent,
                 @RequestParam(required=false) String pushToken) {
         albums.owned(owner.getName(),album);
+        if(!faceConsent) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         if(worker.getQueue().remainingCapacity()==0) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         var key=new Key(owner.getName(),album,UUID.randomUUID().toString());
         var queued=new Job(key.job(),"QUEUED",null);

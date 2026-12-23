@@ -21,6 +21,7 @@ record FaceSet(@Id String photoId, @Indexed String albumId, String version,
 
 record PhotoKey(@Id String photoId) {}
 interface FaceSets extends MongoRepository<FaceSet,String> {
+    long countByAlbumId(String albumId);
     @org.springframework.data.mongodb.repository.Query(value="{albumId:?0, _id:{$in:?1}}",fields="{_id:1}")
     List<PhotoKey> findByAlbumIdAndPhotoIdIn(String albumId, Set<String> ids);
     boolean existsByPhotoIdAndAlbumId(String photoId,String albumId);

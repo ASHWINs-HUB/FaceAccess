@@ -2,7 +2,7 @@ name: Android research APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, face-only-albums]
     paths:
       - 'mobile/**'
       - '.github/workflows/apk.yml'
@@ -49,3 +49,21 @@ jobs:
           path: mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
+
+  publish-preview:
+    if: github.ref == 'refs/heads/face-only-albums'
+    needs: preview
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FaceAccess-research
+      - name: Publish local research build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv *.apk FaceAccess-research.apk
+          sha256sum FaceAccess-research.apk > SHA256SUMS.txt
+          gh release create "albums-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" --title "FaceAccess • Face-filtered albums" --notes "Local research preview for synthetic images only. Requires the matching backend from this tag and USB port forwarding. Motion checks can be fooled. See README for setup." FaceAccess-research.apk SHA256SUMS.txt

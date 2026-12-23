@@ -1,3 +1,4 @@
+import { useSession } from "../services/session";
 import Gallery from "../features/Gallery";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { File } from "expo-file-system";
@@ -17,6 +18,7 @@ import {
 import axios from "axios";
 
 export default function Scanner() {
+  const owner = useSession();
   const camera = useRef<CameraView>(null);
   const [permission, ask] = useCameraPermissions();
   const [secret] = useState(approvedInvitation);
@@ -58,7 +60,7 @@ export default function Scanner() {
   function exit() {
     stop();
     router.dismissAll();
-    router.replace("/");
+    router.replace(owner ? "/owner" : "/");
   }
   useFocusEffect(
     useCallback(() => {

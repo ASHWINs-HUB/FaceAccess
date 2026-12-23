@@ -15,7 +15,9 @@ import static org.springframework.http.HttpStatus.*;
 class AlbumController {
     private final Albums albums;
     private final AlbumService service;
-    AlbumController(Albums albums, AlbumService service) {
+    private final ViewerService viewers;
+    AlbumController(Albums albums, AlbumService service, ViewerService viewers) {
+        this.viewers=viewers;
         this.albums=albums;
         this.service=service;
     }
@@ -53,10 +55,17 @@ class AlbumController {
     @GetMapping("/{id}/photos")
     List<String> photos(Principal p,@PathVariable String id) { return service.photos(p.getName(),id); }
 
+    // Management credentials never authorize any image bytes.
     @GetMapping("/{id}/photos/{photo}")
-    ResponseEntity<byte[]> image(Principal p,@PathVariable String id,@PathVariable String photo) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_JPEG)
-            .body(service.read(p.getName(),id,photo));
+    void locked(Principal p,@PathVariable String id,@PathVariable String photo) {
+        service.owned(p.getName(),id);
+        throw new org.springframework.web.server.ResponseStatusException(FORBIDDEN);
+    }
+
+    @PostMapping("/{id}/scan")
+    Map<String,String> scan(Principal p,@PathVariable String id) {
+        service.owned(p.getName(),id);
+        return Map.of("secret",viewers.ownerScan(id));
     }
 
     @DeleteMapping("/{id}/photos/{photo}") @ResponseStatus(NO_CONTENT)

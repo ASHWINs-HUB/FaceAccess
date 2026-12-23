@@ -10,13 +10,9 @@ test("upload continues after failure and preserves only failed assets for retry"
   expect(await uploadBatch(items, send, progress)).toEqual([items[1]]);
   expect(progress.mock.calls).toEqual([[1], [2], [3]]);
 });
-test("image credentials travel only in headers", () => {
-  const source = library("private-token").source("album", "photo");
-  expect(source.uri).toMatch(/albums\/album\/photos\/photo$/);
-  expect(source.uri).not.toContain("private-token");
-  expect(source.headers.Authorization).toBe("Bearer private-token");
+test("owner management has no image source", () => {
+  expect(library("private-token")).not.toHaveProperty("source");
 });
-
 test("face indexing requires explicit opt-in on each upload", async () => {
   const axios = require("axios").default;
   const post = jest.fn().mockResolvedValue({ data: { status: "STORED" } });

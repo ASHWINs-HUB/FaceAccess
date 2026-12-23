@@ -59,7 +59,19 @@ class ViewerService {
         catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
 
+    // A separate view-only invitation keeps the shared QR valid during owner scans.
+    private final Cache<String, Share> scans = cache(720);
+
+    String ownerScan(String album) {
+        String token=secret();
+        String digest=hash(Base64.getUrlDecoder().decode(token));
+        scans.put(digest,new Share(null,album,digest,false,clock.instant().plusSeconds(720)));
+        return token;
+    }
+
     private Share active(String digest) {
+        var scan=scans.getIfPresent(digest);
+        if(scan!=null && scan.expiresAt().isAfter(clock.instant())) return scan;
         return shares.findByDigest(digest).filter(s->s.expiresAt()!=null && s.expiresAt().isAfter(clock.instant())).orElseThrow(()->new ResponseStatusException(FORBIDDEN));
     }
 

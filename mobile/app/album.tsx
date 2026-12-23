@@ -1,8 +1,10 @@
 import { localCompletion, notificationTarget } from "../services/notifications";
 import QRCode from "react-native-qrcode-svg";
-import { useState } from "react";
-import { Alert, Pressable, Share, Switch, View } from "react-native";
-import { Image } from "expo-image";
+import { useState, useRef } from "react";
+import { Alert, Share, Switch, View } from "react-native";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { File } from "expo-file-system";
+import { remember } from "../services/viewer";
 import * as Picker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +32,12 @@ function Album({
   owner: string;
 }) {
   const api = library(token);
+  const camera = useRef<CameraView>(null);
+          key={String(front)}
+  const [permission, request] = useCameraPermissions();
+  const [shooting, shoot] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [front, flip] = useState(false);
   const cache = useQueryClient();
   const info = useQuery({
     queryKey: ["album", owner, id],
@@ -70,7 +78,7 @@ function Album({
       { text: "Delete", style: "destructive", onPress: () => run(task) },
     ]);
   }
-  async function upload(assets: Picker.ImagePickerAsset[], consent = false) {
+  async function upload(assets: Picker.ImagePickerAsset[], captured = false) {
     const target = await notificationTarget(owner).catch(() => "local");
     let duplicates = 0;
     let indexed = 0,
@@ -83,7 +91,7 @@ function Album({
         const response = await api.upload(
           id,
           a,
-          consent,
+          true,
           a === assets[assets.length - 1] && target !== "local" ? target : "",
         );
         if (response.data.status === "DUPLICATE") duplicates++;
@@ -92,47 +100,67 @@ function Album({
       },
       (count) => setMessage("Processed " + count + " of " + assets.length),
     );
-    setFailed(errors);
+    setFailed(captured ? [] : errors);
     setMessage(
-      assets.length -
-        errors.length -
-        duplicates +
-        " stored · " +
-        duplicates +
-        " duplicates · " +
+      [
+        indexed + " saved",
+        duplicates + " duplicates",
+        empty + " skipped (no face)",
         errors.length +
-        " failed" +
-        (consent
-          ? " · " + indexed + " indexed · " + empty + " without detected faces"
-          : ""),
+          (captured && errors.length ? " failed · retake photo" : " failed"),
+      ].join(" · "),
     );
     if (target === "local") await localCompletion().catch(() => {});
     await photos.refetch();
   }
-  function review(assets: Picker.ImagePickerAsset[]) {
-    if (ownerPreview) {
-      Alert.alert(
-        "Store encrypted photos?",
-        "Only upload synthetic test images. No faces will be analyzed.",
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Store only", onPress: () => run(() => upload(assets)) },
-        ],
-      );
-      return;
-    }
+  function consent(task: () => Promise<void>) {
     Alert.alert(
-      "How should we store these photos?",
-      "Storage alone does not analyze faces. Research indexing creates encrypted face measurements for matching until the photo is deleted. Choose it only for synthetic images or if everyone pictured agreed to biometric processing.",
+      "Protect each photo with a face check?",
+      "Use synthetic images for testing. Face measurements are encrypted and kept until deletion. Everyone pictured must agree. Anyone matching a face can see the whole photo, including other people.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Store only", onPress: () => run(() => upload(assets)) },
-        {
-          text: "Consent confirmed · Index",
-          onPress: () => run(() => upload(assets, true)),
-        },
+        { text: "Consent confirmed", onPress: () => run(task) },
       ],
     );
+  }
+  async function openCamera() {
+    if (!permission?.granted && !(await request()).granted) {
+      setMessage("Allow camera access in Settings to take photos.");
+      return;
+    }
+    setReady(false);
+    shoot(true);
+  }
+  async function capture() {
+    const picture = await camera.current?.takePictureAsync({
+      quality: 0.85,
+      exif: false,
+    });
+    if (!picture) throw Error();
+    shoot(false);
+    try {
+      await upload(
+        [
+          {
+            uri: picture.uri,
+            width: picture.width,
+            height: picture.height,
+            mimeType: "image/jpeg",
+          },
+        ],
+        true,
+      );
+    } finally {
+      try {
+        const file = new File(picture.uri);
+        if (file.exists) file.delete();
+      } catch {
+        Alert.alert(
+          "Clear the app cache",
+          "The temporary camera file could not be removed.",
+        );
+      }
+    }
   }
   async function pick() {
     const result = await Picker.launchImageLibraryAsync({
@@ -141,7 +169,7 @@ function Album({
       selectionLimit: 10,
       quality: 1,
     });
-    if (!result.canceled) review(result.assets);
+    if (!result.canceled) consent(() => upload(result.assets));
   }
   async function invalidate() {
     await cache.invalidateQueries({ queryKey: ["albums", owner] });
@@ -156,19 +184,90 @@ function Album({
         )}
       </Page>
     );
+  if (shooting)
+    return (
+      <Page>
+        <Copy title>{info.data.title}</Copy>
+        <CameraView
+          key={String(front)}
+          ref={camera}
+          style={{ aspectRatio: 3 / 4, borderRadius: 20 }}
+          facing={front ? "front" : "back"}
+          onCameraReady={() => setReady(true)}
+          onMountError={() => {
+            shoot(false);
+            setMessage("Camera unavailable.");
+          }}
+        />
+        <Copy>
+          Keep faces clear and well lit. Taking a photo sends it for matching
+          immediately.
+        </Copy>
+        <Action
+          label="Capture and protect"
+          onPress={ready && !busy ? () => run(capture) : undefined}
+        />
+        <Action
+          secondary
+          label="Switch camera"
+          onPress={
+            busy
+              ? undefined
+              : () => {
+                  setReady(false);
+                  flip(!front);
+                }
+          }
+        />
+        <Action
+          secondary
+          label="Cancel"
+          onPress={busy ? undefined : () => shoot(false)}
+        />
+      </Page>
+    );
   return (
     <Page back>
       <Copy title>{info.data.title}</Copy>
       <Copy>
-        Private · JPEG or PNG up to 10 MiB and 20 MP. Use consented images only.
+        Everyone scans to see their own photos, including the photographer. A
+        shared link opens the face check.
       </Copy>
-      <Action label="Add photos" onPress={busy ? undefined : () => run(pick)} />
+      {ownerPreview ? (
+        <Copy>
+          Face checks are unavailable on this server. Uploads are paused.
+        </Copy>
+      ) : (
+        <>
+          <Action
+            label="Take a photo"
+            onPress={busy ? undefined : () => consent(openCamera)}
+          />
+          <Action
+            secondary
+            label="Add photos"
+            onPress={busy ? undefined : () => run(pick)}
+          />
+          <Action
+            label="Scan to see my photos"
+            onPress={
+              busy || !photos.data?.length
+                ? undefined
+                : () =>
+                    run(async () => {
+                      remember(await api.scan(id));
+                      router.push("/consent");
+                    })
+            }
+          />
+        </>
+      )}
       {!!message && <Copy>{message}</Copy>}
       {!!failed.length && (
         <Action
           secondary
           label="Retry failed photos"
-          onPress={busy ? undefined : () => review(failed)}
+          onPress={busy ? undefined : () => consent(() => upload(failed))}
         />
       )}
       {photos.isLoading && <Copy>Loading photos…</Copy>}
@@ -182,35 +281,11 @@ function Album({
       {photos.data?.length === 0 && (
         <Copy>No photos yet. Choose up to ten at a time.</Copy>
       )}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {photos.data?.map((photo, i) => (
-          <Pressable
-            key={photo}
-            style={{ width: "32%", aspectRatio: 1 }}
-            disabled={busy}
-            accessibilityRole="button"
-            accessibilityLabel={"Remove photo " + (i + 1)}
-            onPress={() =>
-              confirm("Delete photo?", async () => {
-                await api.deletePhoto(id, photo);
-                await photos.refetch();
-              })
-            }
-          >
-            <Image
-              cachePolicy="none"
-              style={{
-                flex: 1,
-                borderRadius: 12,
-                backgroundColor: "#68759033",
-              }}
-              source={api.source(id, photo)}
-              onError={() => setMessage("Some images could not be opened.")}
-            />
-          </Pressable>
-        ))}
-      </View>
-      {!!photos.data?.length && <Copy>Tap a photo to request removal.</Copy>}
+      {!!photos.data?.length && (
+        <Copy>
+          {photos.data.length} of 100 · JPEG or PNG up to 10 MiB and 20 MP
+        </Copy>
+      )}
       <Action
         secondary
         label={settings ? "Close settings" : "Album settings"}
@@ -330,6 +405,25 @@ function Album({
               />
             </>
           )}
+          {photos.data?.map((photo) => (
+            <Action
+              key={photo}
+              secondary
+              label={"Delete locked photo · " + photo.slice(0, 8)}
+              onPress={
+                busy
+                  ? undefined
+                  : () =>
+                      confirm(
+                        "Delete photo " + photo.slice(0, 8) + "?",
+                        async () => {
+                          await api.deletePhoto(id, photo);
+                          await photos.refetch();
+                        },
+                      )
+              }
+            />
+          ))}
           <Action
             secondary
             label="Delete album"

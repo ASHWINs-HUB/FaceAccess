@@ -2,9 +2,11 @@
 
 **Your Face. Your Photos. Your Privacy.**
 
-An Android-first photo-sharing app for event albums. Owners import photos and share a time-limited invitation. Guests can request a personal gallery without registering an account or enrolling a face in advance.
+An Android-first photo-sharing app for event albums. Owners capture or import photos and share a time-limited invitation. Guests can request a personal gallery without registering an account or enrolling a face in advance.
 
-[Download APK](https://github.com/ASHWINs-HUB/FaceAccess/releases/download/v0.1.0-research/FaceAccess-research.apk) · [Android screenshots](https://github.com/ASHWINs-HUB/FaceAccess/releases/download/v0.1.0-research/Android-screenshots.zip) · [Android builds](https://github.com/ASHWINs-HUB/FaceAccess/actions/workflows/apk.yml) · [Test evidence](docs/progress.md) · [Architecture](docs/architecture.md) · [Postman](docs/api/FaceAccess.postman_collection.json) · [Portfolio guide](docs/portfolio.md)
+**Face-filtered album preview** · [Android downloads](https://github.com/ASHWINs-HUB/FaceAccess/releases) · Choose the face-filtered albums prerelease. Earlier versions use different access rules. Use a fresh local database. Old unindexed photos cannot be viewed through this version. Only the management screen shows a list of locked IDs. Every image request requires a matching viewer session, even for the photographer. Albums support up to 100 indexed photos.
+
+[Android builds](https://github.com/ASHWINs-HUB/FaceAccess/actions/workflows/apk.yml) · [Test evidence](docs/progress.md) · [Architecture](docs/architecture.md) · [Postman](docs/api/FaceAccess.postman_collection.json) · [Portfolio guide](docs/portfolio.md)
 
 <p align="center">
   <img src="docs/screens/welcome.png" width="29%" alt="FaceAccess welcome screen in dark mode">
@@ -24,16 +26,16 @@ Install Git, Docker Desktop with Linux containers and [Android Platform Tools](h
 2. Open PowerShell. Run these commands once from the folder where you keep projects.
 
 ```powershell
-git clone https://github.com/ASHWINs-HUB/FaceAccess.git
+git clone -b face-only-albums https://github.com/ASHWINs-HUB/FaceAccess.git
 Set-Location FaceAccess
 adb devices
 adb install -r "$HOME\Downloads\FaceAccess-research.apk"
-.\infrastructure\Start-FaceAccess.ps1 -ConnectAndroid
+.\infrastructure\Start-FaceAccess.ps1 -SyntheticResearch -ConnectAndroid
 ```
 
 If you downloaded the Windows source ZIP, extract it and open PowerShell inside the FaceAccess folder. Skip the git clone and Set-Location lines.
 
-3. Open FaceAccess. Choose **Create an account**, enter a fictional email and a new test password of at least 12 characters. Select **Manage albums**, name an album and choose **Create private album**. Use **Add photos → Store only**. You can copy the included drawing to the device with the following command.
+3. Open FaceAccess. Choose **Create an account**, enter a fictional email and a new test password of at least 12 characters. Select **Manage albums**, name an album and choose **Create private album**. Choose **Take a photo** or **Add photos** and confirm processing. A photo without a detectable face is skipped. Select **Scan to see my photos** to open only your own matches. You can copy the included drawing to the device with the following command.
 
 ```powershell
 adb push .\ai-service\tests\two-drawings.jpg /sdcard/Pictures/FaceAccess.jpg
@@ -49,7 +51,7 @@ adb reverse --remove tcp:8080
 
 On later visits run the launcher again from the repository. It generates a new login signing key each time. Sign back in after restarting. Windows protects your separate photo key in **%LOCALAPPDATA%\FaceAccess-photo-key.xml**. Losing that file or moving to another Windows user can make old photos unreadable. The local MongoDB has no authentication. Use an isolated development machine.
 
-### Optional recognition study
+### Recognition requirements
 
 Review the [model terms](docs/recognition.md) first. The pretrained InsightFace weights are restricted to non-commercial research. No weights ship with this repository or APK. If eligible, use the following command on a disposable setup with synthetic inputs.
 

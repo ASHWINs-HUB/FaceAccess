@@ -26,9 +26,14 @@ for _ in range(150):
 assert job['status']=='INDEXED'
 print('Upload through job completion ms',round((time.perf_counter()-started)*1000,1))
 pid=job['photoId']
-other=check(api.post(a+'/photos',headers=h,files={'file':('b.jpg',raw.read_bytes())}),201).json()['id']
+check(api.get(a+'/photos/'+pid,headers=h),403)
+check(api.post(a+'/photos',headers=h,files={'file':('b.jpg',raw.read_bytes())}),400)
+other=str(uuid.uuid4())
 link=check(api.post(a+'/shares',headers=h,json={'allowDownload':download}),201).json()['link']
-c=check(api.post('viewer/challenges',json=dict(secret=link.split('#')[1],consentVersion='research-v1')),200).json()
+owner_secret=check(api.post(a+'/scan',headers=h),200).json()['secret']
+check(api.get('viewer/photos',headers={'X-Viewer-Token':owner_secret}),403)
+secret=link.split('#')[1] if download else owner_secret
+c=check(api.post('viewer/challenges',json=dict(secret=secret,consentVersion='research-v1')),200).json()
 print('Direction',c['direction'])
 im=cv2.imread(str(raw))[:,:260]
 frames=[('frames',('f.jpg',cv2.imencode('.jpg',cv2.warpAffine(im,cv2.getRotationMatrix2D((130,160),angle,1),(260,320)))[1].tobytes(),'image/jpeg')) for angle in [0,-24 if c['direction']=='left' else 18,2]]
@@ -42,7 +47,7 @@ viewer={'X-Viewer-Token':session['token']}
 check(api.get('viewer/session',headers=viewer),200)
 check(api.get(a+'/photos',headers=viewer),401)
 photos='viewer/photos'
-assert check(api.get(a+'/activity',headers=h),200).json()['completedChecks']==1
+assert check(api.get(a+'/activity',headers=h),200).json()['completedChecks']==int(download)
 assert check(api.get(photos,headers=viewer),200).json()==dict(ids=[pid],allowDownload=download)
 for kind in ['thumbnail','view','download']:
  path=photos+'/'+pid+'/'+kind
@@ -54,6 +59,9 @@ check(api.get(path,headers={'X-Viewer-Token':'bad'}),403)
 check(api.delete(a+'/photos/'+pid,headers=h),204)
 assert not check(api.get(photos,headers=viewer),200).json()['ids']
 check(api.get(photos+'/'+pid+'/view',headers=viewer),404)
+if not download:
+ check(api.post('viewer/challenges',json=dict(secret=link.split('#')[1],consentVersion='research-v1')),200)
+ check(api.delete('viewer/session',headers=viewer),204)
 check(api.delete(a+'/shares',headers=h),204)
 check(api.get('viewer/session',headers=viewer),403)
 check(api.get(photos,headers=viewer),403)

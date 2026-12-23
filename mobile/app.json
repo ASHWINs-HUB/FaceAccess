@@ -18,7 +18,7 @@
         "expo-camera",
         {
           "recordAudioAndroid": false,
-          "cameraPermission": "Use your camera to check which photos include you."
+          "cameraPermission": "Capture protected photos and check which photos include you."
         }
       ],
       [

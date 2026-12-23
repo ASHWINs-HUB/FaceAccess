@@ -64,10 +64,12 @@ class AlbumService {
 
     Map<String,String> store(String user,String album,byte[] image,boolean consent) {
         owned(user,album);
-        String fingerprint=cipher.fingerprint(album,consent,image);
+        if(!consent) throw new ResponseStatusException(BAD_REQUEST);
+        String fingerprint=cipher.fingerprint(album,true,image);
         var existing=duplicate(album,fingerprint);
         if(existing!=null) return existing;
-        var result=consent ? index.extract(image) : null;
+        var result=index.extract(image);
+        if(result.vectors().length==0) return Map.of("status","NO_FACES");
         return persist(user,album,image,result,fingerprint);
     }
 
@@ -81,13 +83,13 @@ class AlbumService {
         owned(user,album);
         var existing=duplicate(album,fingerprint);
         if(existing!=null) return existing;
+        if(faces.countByAlbumId(album)>=100) throw new ResponseStatusException(CONFLICT);
         String photo=UUID.randomUUID().toString();
         byte[] data=cipher.seal(image,album+"/"+photo);
         files.store(new ByteArrayInputStream(data),photo,new Document("albumId",album).append("fingerprint",fingerprint));
         try {
-            if(result!=null) index.save(album,photo,result);
-            String status=result==null ? "STORED" : result.vectors().length==0 ? "NO_FACES" : "INDEXED";
-            return Map.of("id",photo,"status",status);
+            index.save(album,photo,result);
+            return Map.of("id",photo,"status","INDEXED");
         } catch(RuntimeException failure) {
             files.delete(item(album,photo));
             throw failure;
@@ -99,11 +101,6 @@ class AlbumService {
         List<String> ids=new ArrayList<>();
         for(var file:files.find(inAlbum(album))) ids.add(file.getFilename());
         return ids;
-    }
-
-    byte[] read(String user,String album,String photo) {
-        owned(user,album);
-        return decrypt(album,photo);
     }
 
     byte[] decrypt(String album,String photo) {

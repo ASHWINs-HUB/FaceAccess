@@ -52,12 +52,23 @@ class ViewerTest {
         var a=new FaceSet("yes","a","v",null,now);
         var b=new FaceSet("no","a","v",null,now);
         when(sets.findTop101ByAlbumId("a")).thenReturn(List.of(a,b));
-        when(ai.scores(eq("a"),eq(a),any())).thenReturn(new double[]{0.8});
+        when(ai.scores(eq("a"),eq(a),any())).thenReturn(new double[]{0.1,0.8,0.2});
         when(ai.scores(eq("a"),eq(b),any())).thenReturn(new double[]{0.4});
         var result=service.verify(start(),frames());
         assertThat(service.require(result.token()).ids()).containsExactly("yes");
         when(clock.instant()).thenReturn(now.plusSeconds(601));
         assertThatThrownBy(()->service.require(result.token())).isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test void ownerOutsidePhotoGetsEmptyGallery() {
+        var group=new FaceSet("group","a","v",null,now);
+        when(sets.findTop101ByAlbumId("a")).thenReturn(List.of(group));
+        when(ai.scores(eq("a"),eq(group),any())).thenReturn(new double[]{.1,.3,.2});
+        String scan=service.ownerScan("a");
+        assertThatThrownBy(()->service.require(scan)).hasMessageContaining("403");
+        var result=service.verify(service.start(scan,"research-v1","ip").challengeId(),frames());
+        assertThat(service.require(result.token()).ids()).isEmpty();
+        verifyNoInteractions(shares);
     }
 
     @Test void revocation(){

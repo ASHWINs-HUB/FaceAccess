@@ -1,9 +1,10 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Page, Action, Copy } from "../components/ui";
-import { configured } from "../services/session";
+import { configured, useSession } from "../services/session";
 import { pending, remember, approve } from "../services/viewer";
 export default function Consent() {
+  const owner = useSession();
   const [token] = useState(pending);
   useEffect(() => () => remember(""), []);
   const enabled = !!token && configured;
@@ -47,7 +48,7 @@ export default function Consent() {
         label="Decline and exit"
         onPress={() => {
           remember("");
-          router.dismissTo("/");
+          router.dismissTo(owner ? "/owner" : "/");
         }}
       />
     </Page>

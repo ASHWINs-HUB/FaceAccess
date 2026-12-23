@@ -29,7 +29,12 @@ class AlbumTest {
     @Autowired AuthService auth;
 
     @Autowired FaceSets faceSets;
-    @Autowired FaceIndex index;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean FaceIndex index;
+
+    void simulateFace() {
+        org.mockito.Mockito.doReturn(new FaceIndex.Extraction("test",new float[1][512]))
+            .when(index).extract(org.mockito.ArgumentMatchers.any());
+    }
 
     @Test
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="RUN_AI_TEST",matches="yes")
@@ -40,10 +45,8 @@ class AlbumTest {
         String id=json.readTree(created.getResponse().getContentAsString()).get("id").asText();
         String album="/v1/albums/"+id, photos=album+"/photos";
         byte[] fixture=java.nio.file.Files.readAllBytes(java.nio.file.Path.of("../ai-service/tests/two-drawings.jpg"));
-        var plain=mvc.perform(multipart(photos).file("file",fixture).header(header,owner))
-            .andExpect(jsonPath("$.status").value("STORED")).andReturn();
-        assertThat(faceSets.existsById(json.readTree(plain.getResponse().getContentAsString())
-            .get("id").asText())).isFalse();
+        mvc.perform(multipart(photos).file("file",fixture).header(header,owner))
+            .andExpect(status().isBadRequest());
         var result=mvc.perform(multipart(photos).file("file",fixture).param("faceConsent","true")
             .header(header,owner)).andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value("INDEXED"))
@@ -87,8 +90,9 @@ class AlbumTest {
         String album="/v1/albums/"+json.readTree(created.getResponse().getContentAsString()).get("id").asText();
         var out=new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(40,40,1),"png",out);
-        for(String expected:List.of("STORED","DUPLICATE")){
-            var start=mvc.perform(multipart(album+"/jobs").file("file",out.toByteArray()).header(header,owner))
+        simulateFace();
+        for(String expected:List.of("INDEXED","DUPLICATE")){
+            var start=mvc.perform(multipart(album+"/jobs").file("file",out.toByteArray()).param("faceConsent","true").header(header,owner))
                 .andExpect(status().isAccepted()).andReturn();
             String statusUrl=album+"/jobs/"+json.readTree(start.getResponse().getContentAsString()).get("jobId").asText();
             mvc.perform(get(statusUrl).header(header,other)).andExpect(status().isNotFound());
@@ -119,7 +123,13 @@ class AlbumTest {
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(20,20,1),"png",out);
         mvc.perform(multipart(photos).file("file",out.toByteArray()).header(header,other))
             .andExpect(status().isNotFound());
-        var result=mvc.perform(multipart(photos).file("file",out.toByteArray()).header(header,owner))
+        org.mockito.Mockito.doReturn(new FaceIndex.Extraction("test",new float[0][]))
+            .when(index).extract(org.mockito.ArgumentMatchers.any());
+        mvc.perform(multipart(photos).file("file",out.toByteArray()).param("faceConsent","true").header(header,owner))
+            .andExpect(jsonPath("$.status").value("NO_FACES"));
+        mvc.perform(get(photos).header(header,owner)).andExpect(jsonPath("$").isEmpty());
+        simulateFace();
+        var result=mvc.perform(multipart(photos).file("file",out.toByteArray()).param("faceConsent","true").header(header,owner))
             .andExpect(status().isCreated()).andReturn();
         String photo=json.readTree(result.getResponse().getContentAsString()).get("id").asText();
         var query=Query.query(Criteria.where("filename").is(photo));
@@ -130,8 +140,8 @@ class AlbumTest {
         String path=photos+"/"+photo;
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
         mvc.perform(get(path).header(header,other)).andExpect(status().isNotFound());
-        var bytes=mvc.perform(get(path).header(header,owner)).andExpect(status().isOk())
-            .andExpect(header().string("Cache-Control","no-store")).andReturn().getResponse().getContentAsByteArray();
+        mvc.perform(get(path).header(header,owner)).andExpect(status().isForbidden());
+        var bytes=cipher.open(stored,id+"/"+photo);
         assertThat(bytes).startsWith((byte)0xff,(byte)0xd8);
         assertThat(stored).isNotEqualTo(bytes);
         var invite=album+"/shares";

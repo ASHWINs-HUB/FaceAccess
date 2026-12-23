@@ -23,10 +23,8 @@ export function library(token: string) {
     remove: (id: string) => client.delete("/" + id),
     photos: async (id: string) =>
       (await client.get<string[]>("/" + id + "/photos")).data,
-    source: (id: string, photo: string) => ({
-      uri: baseURL + "/" + id + "/photos/" + photo,
-      headers,
-    }),
+    scan: async (id: string) =>
+      (await client.post<{ secret: string }>("/" + id + "/scan")).data.secret,
     deletePhoto: (id: string, photo: string) =>
       client.delete("/" + id + "/photos/" + photo),
     invite: async (id: string, allowDownload: boolean) =>
