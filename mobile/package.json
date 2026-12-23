@@ -56,7 +56,12 @@
     "image-size": "2.4.0",
     "tar": "8.1.9",
     "postcss": "8.5.35",
-    "semver@>=7": "7.8.6"
+    "semver@>=7": "7.8.6",
+    "domutils": "4.1.2",
+    "plist": "5.0.1",
+    "css-what": "8.1.0",
+    "glob@>=9": "15.0.10",
+    "minimatch@>=7": "11.0.22"
   },
   "devDependencies": {
     "@testing-library/react-native": "13.3.3",
