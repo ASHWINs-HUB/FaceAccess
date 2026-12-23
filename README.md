@@ -22,6 +22,18 @@ An Android-first photo-sharing app for event albums. Owners capture or import ph
 
 Install Git, Docker Desktop with Linux containers and [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools). Add the folder containing adb.exe to PATH. Start Docker Desktop. Use one Android phone with USB debugging enabled, or an Android emulator. Approve the connection on your own device. Keep ports 8080 and 27017 free.
 
+### Automatic installation
+
+Read the [research model terms](docs/recognition.md). For an eligible test, download and extract [this source ZIP](https://github.com/ASHWINs-HUB/FaceAccess/archive/refs/heads/face-only-albums.zip). Open PowerShell in the folder containing Install-FaceAccess.ps1 and run the command below.
+
+```powershell
+.\Install-FaceAccess.ps1 -SyntheticResearch
+```
+
+The script downloads the Android preview, verifies its SHA-256 checksum, installs it, starts the services, forwards USB traffic and opens the app. Keep Docker running and the phone connected. Continue at step 3 below. A guest phone must connect to the same backend. To test on one device, copy the invitation, sign out and paste it into **Open an invitation**.
+
+### Manual installation
+
 1. Download the research APK from [Releases](https://github.com/ASHWINs-HUB/FaceAccess/releases) into Downloads as **FaceAccess-research.apk**. Alternatively, open a successful Android build, download its artifact, unzip it and rename the APK. The preview uses a development signing key and includes arm64-v8a and x86_64.
 2. Open PowerShell. Run these commands once from the folder where you keep projects.
 

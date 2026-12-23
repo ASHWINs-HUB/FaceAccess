@@ -2,7 +2,7 @@ name: Windows launcher
 on:
   workflow_dispatch:
   push:
-    paths: ['infrastructure/Start-FaceAccess.ps1', '.github/workflows/windows.yml']
+    paths: ['Install-FaceAccess.ps1', 'infrastructure/Start-FaceAccess.ps1', '.github/workflows/windows.yml']
 permissions:
   contents: read
 jobs:
@@ -33,3 +33,31 @@ jobs:
           if ($calls.Count -ne 2 -or $calls[0][0] -cne $calls[1][0] -or $calls[0][1] -ceq $calls[1][1]) { throw 'Key lifecycle failed' }
           if ($calls[0][2] -ne '0' -or $calls[1][2] -ne '0.5' -or $calls[0][3] -ne 'api' -or $calls[1][3] -ne 'ai') { throw 'Mode selection failed' }
           if ($env:PHOTO_KEY_BASE64 -or $env:JWT_SECRET_BASE64 -or $env:AI_TOKEN) { throw 'Environment restoration failed' }
+
+      - name: Verify the published APK and installer with simulated USB and Docker
+        if: hashFiles('Install-FaceAccess.ps1') != ''
+        shell: powershell
+        run: |
+          $env:LOCALAPPDATA = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/installer-test"
+          $global:installed = $false
+          $global:connected = $false
+          $global:opened = $false
+          function docker { $global:LASTEXITCODE = 0 }
+          function adb {
+            $global:LASTEXITCODE = 0
+            if ($args[0] -eq 'get-state') { return 'device' }
+            if ($args[0] -eq 'install') { $global:installed = Test-Path -LiteralPath $args[2] }
+            if ($args[0] -eq 'reverse') { $global:connected = $true }
+            if ($args[0] -eq 'shell') { $global:opened = $true }
+          }
+          function Invoke-WebRequest {
+            param([switch]$UseBasicParsing, $Uri, $OutFile, $TimeoutSec)
+            if ($OutFile) {
+              return Microsoft.PowerShell.Utility\Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $OutFile
+            }
+            $e = New-Object System.Exception
+            $e | Add-Member NoteProperty Response ([pscustomobject]@{StatusCode=401})
+            throw $e
+          }
+          ./Install-FaceAccess.ps1 -SyntheticResearch
+          if (!$installed -or !$connected -or !$opened) { throw 'Missing Android installation steps' }
