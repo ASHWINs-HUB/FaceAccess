@@ -9,12 +9,12 @@ Get-Command docker,adb -ErrorAction Stop | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Start Docker Desktop with Linux containers.' }
 $device = & adb get-state
 if ($LASTEXITCODE -ne 0 -or $device -ne 'device') { throw 'Connect one unlocked Android device and approve USB debugging.' }
-$base = 'https://github.com/ASHWINs-HUB/FaceAccess/releases/download/albums-51387530666'
+$base = 'https://github.com/ASHWINs-HUB/FaceAccess/releases/download/albums-51391513494'
 $file = Join-Path ([System.IO.Path]::GetTempPath()) ("FaceAccess-" + [guid]::NewGuid().ToString() + ".apk")
 try {
     Invoke-WebRequest -UseBasicParsing -Uri "$base/FaceAccess-research.apk" -OutFile $file
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
-    if ($hash -ne '8e0ab0c7223210f2841581ebe4b9c2bbc329ac5ac9b73ce96489728d000fd992') { throw 'APK integrity check failed. Installation stopped.' }
+    if ($hash -ne '9e9b81afd4fac60b27905d59f2f5e61ce64541da450dec4dd275c737c13a36ff') { throw 'APK integrity check failed. Installation stopped.' }
     & adb install -r $file
     if ($LASTEXITCODE -ne 0) { throw 'Installation failed. Check available space and any existing app signature conflict.' }
 } finally {
