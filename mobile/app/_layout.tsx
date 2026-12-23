@@ -47,13 +47,13 @@ export default function Layout() {
           <Stack.Screen name="login" />
           <Stack.Screen name="register" />
         </Stack.Protected>
-        <Stack.Screen name="invite" />
-        <Stack.Screen name="consent" />
-        <Stack.Screen name="scanner" />
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="owner" />
           <Stack.Screen name="album" />
         </Stack.Protected>
+        <Stack.Screen name="invite" />
+        <Stack.Screen name="consent" />
+        <Stack.Screen name="scanner" />
       </Stack>
     </QueryClientProvider>
   );
