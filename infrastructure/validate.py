@@ -32,6 +32,7 @@ def run(cwd, command, **extra):
 @contextmanager
 def server(port, cwd, command, **extra):
     with socket.socket() as check:
+        check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         check.bind(("127.0.0.1", port))
     process = subprocess.Popen(command, cwd=cwd, env={**os.environ, **extra})
     try:

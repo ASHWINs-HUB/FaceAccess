@@ -49,7 +49,7 @@ def find(text, tap=False, *, field=False):
             if field and node.get("class") != "android.widget.EditText":
                 continue
             if (field and fields.index(node) == int(text == "Password")) or any(
-                text in node.get(k, "").strip() for k in ("text", "content-desc", "hint")
+                text.casefold() in node.get(k, "").strip().casefold() for k in ("text", "content-desc", "hint")
             ):
                 x, y, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                 if x2 <= x or y2 <= y or (tap and node.get("enabled") == "false"):
@@ -57,7 +57,7 @@ def find(text, tap=False, *, field=False):
                 if tap:
                     adb("shell", "input", "tap", str((x+x2)//2), str((y+y2)//2))
                 return
-        if not scrolled and text in {"Decline and exit", "Create account", "Review privacy notice"}:
+        if not scrolled and text in {"Decline and exit", "Create account", "Review privacy notice", "Capture and protect", "Scan to see my photos"}:
             width, height = map(int, re.findall(rb"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
             mid = str(width//2)
             adb("shell", "input", "swipe", mid, str(height*3//4), mid, str(height//3), "400")
@@ -137,3 +137,8 @@ find("Add photos")
 find("Graduation")
 screen("detail")
 print("Registration, secure session restoration and private album creation passed")
+find("Take a photo", True)
+find("Protect each photo")
+find("Cancel", True)
+find("Scan to see my photos")
+print("Camera consent cancellation and face-gated gallery controls passed")

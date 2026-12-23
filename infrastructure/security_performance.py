@@ -36,7 +36,8 @@ try:
     assert api.get(album).status_code == 401
     assert api.get(album, headers=other).status_code == 404
     assert api.delete(album, headers=other).status_code == 404
-    assert api.post(album+"/jobs", headers=owner, files={"file": ("bad.jpg", b"invalid")}).status_code == 415
+    assert api.post(album+"/jobs", headers=owner, files={"file": ("no-consent.jpg", b"invalid")}).status_code == 400
+    assert api.post(album+"/jobs", headers=owner, data={"faceConsent": "true"}, files={"file": ("bad.jpg", b"invalid")}).status_code == 415
     assert api.get("viewer/photos", headers={"X-Viewer-Token": "invalid"}).status_code == 403
     assert api.get("auth/me", headers=owner).status_code == 200
     report("Owner GET /auth/me", [api.get("auth/me", headers=owner).raise_for_status().elapsed.total_seconds()*1000
